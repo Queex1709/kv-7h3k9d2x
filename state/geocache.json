@@ -1,1 +1,74 @@
-{}
+{
+ "Politických vězňů 911/8, 11000 Praha, Czechia": {
+  "lat": 50.08254,
+  "lon": 14.4295
+ },
+ "Salvátorská 1067/4, 11000 Praha, Czechia": {
+  "lat": 50.08871,
+  "lon": 14.42015
+ },
+ "Štěpánská 647/31, 11000 Praha, Czechia": {
+  "lat": 50.07835,
+  "lon": 14.425
+ },
+ "Uhelný trh 423/2, 11000 Praha, Czechia": {
+  "lat": 50.08383,
+  "lon": 14.42001
+ },
+ "Žitná 1575/49, 11000 Praha, Czechia": {
+  "lat": 50.07724,
+  "lon": 14.42956
+ },
+ "Michalská 447/7, 11000 Praha, Czechia": {
+  "lat": 50.08484,
+  "lon": 14.41985
+ },
+ "náměstí Republiky 1078/1, 11000 Praha, Czechia": {
+  "lat": 50.08912,
+  "lon": 14.42871
+ },
+ "Na Moráni 1957/5, 12800 Praha, Czechia": {
+  "lat": 50.0735,
+  "lon": 14.4158
+ },
+ "Petrská 1168/29, 11000 Praha, Czechia": {
+  "lat": 50.09183,
+  "lon": 14.43537
+ },
+ "Vinohradská 1107/45, 12000 Praha, Czechia": {
+  "lat": 50.07753,
+  "lon": 14.44001
+ },
+ "Jungmannova 742/22, 11000 Praha, Czechia": {
+  "lat": 50.08154,
+  "lon": 14.42256
+ },
+ "Jungmannova 19/7, 11000 Praha, Czechia": {
+  "lat": 50.08,
+  "lon": 14.42218
+ },
+ "Opletalova 929/22, 11000 Praha, Czechia": {
+  "lat": 50.08164,
+  "lon": 14.43052
+ },
+ "Václavské náměstí 802/56, 11000 Praha, Czechia": {
+  "lat": 50.08015,
+  "lon": 14.42863
+ },
+ "Nosticova 463/1, 11800 Praha, Czechia": {
+  "lat": 50.08433,
+  "lon": 14.40624
+ },
+ "Anglická 391/17, 12000 Praha, Czechia": {
+  "lat": 50.07661,
+  "lon": 14.43374
+ },
+ "Vinohradská 35/25, 12000 Praha, Czechia": {
+  "lat": 50.07831,
+  "lon": 14.43613
+ },
+ "Maltézské náměstí 480/8, 11800 Praha, Czechia": {
+  "lat": 50.08634,
+  "lon": 14.40489
+ }
+}
