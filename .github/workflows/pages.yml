@@ -1,0 +1,68 @@
+name: Radar – aktualizace dat a nasazení
+
+on:
+  schedule:
+    - cron: '30 4 * * *'   # každý den 4:30 UTC (5:30 nebo 6:30 českého času)
+  workflow_dispatch:        # ruční spuštění tlačítkem Run workflow
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Testy porovnání
+        run: node tests/diff.test.js
+
+      # Synchronizace: výchozí je automat přes ARES (scripts/ares-scan.js).
+      # Když je nastavená proměnná SOURCE_URL (CSV od Vodafonu/dodavatele), použije se místo něj.
+      # Vypnout ji lze proměnnou SYNC=off (Settings → Secrets and variables → Actions → Variables).
+      - name: Synchronizace dat
+        if: ${{ vars.SYNC != 'off' }}
+        timeout-minutes: 340
+        env:
+          MODE: ${{ vars.SOURCE_URL == '' && 'ares' || '' }}
+          SOURCE_URL: ${{ vars.SOURCE_URL }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NOTIFY_WEBHOOK_URL: ${{ secrets.NOTIFY_WEBHOOK_URL }}
+        run: node scripts/sync.js
+
+      - name: Uložit nová data do repozitáře
+        if: ${{ vars.SYNC != 'off' }}
+        run: |
+          git config user.name "radar-bot"
+          git config user.email "radar-bot@users.noreply.github.com"
+          git add site/data state
+          git diff --cached --quiet || git commit -m "Aktualizace dat $(date -u +%F)"
+          git push
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
