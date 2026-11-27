@@ -12,7 +12,7 @@
    Co zůstává mimo dosah: stará firma se sídlem mimo Prahu 1/2, která si otevře první provozovnu v P1/P2
    (není nová a není v seznamu známých). To veřejná data nedovolí zjistit.
 
-   Nastavení (prostředí): ROS_URL, ROS_FILE, ARES_BASE, MAX_CALLS (25000), MAX_MINUTES (300), CONCURRENCY (4),
+   Nastavení (prostředí): ROS_URL, ROS_FILE, ARES_BASE, MAX_CALLS (60000), MAX_MINUTES (300), CONCURRENCY (4),
    WATCH_DAYS (90), CRAWL_SEAT (regulární výraz, výchozí "Praha ?[12]($|[^0-9])"), SCAN_ICO (seznam IČO čárkou – jen na zkoušku). */
 const fs = require('fs');
 const os = require('os');
@@ -52,27 +52,34 @@ function addressText(a) {
   }
   return { text: text, part: part };
 }
-/* vrací { rows, found } – found = kolik provozoven odpověď obsahovala (včetně neaktivních) */
+/* vrací { rows, found } – found = kolik provozoven odpověď obsahovala (včetně neaktivních).
+   Skutečný tvar odpovědi: zaznamy[].zivnosti[].provozovny[] (provozovna má sidloProvozovny, platnostOd, popř. platnostDo,
+   obor je v předmětu podnikání živnosti). Zaniklé živnosti a provozovny se přeskočí. */
 function extractRows(json, ico, today) {
   let name = '';
   const lists = [];
-  walk(json, (k, v) => {
+  walk(json, (k, v, parent) => {
     if (k === 'obchodniJmeno' && typeof v === 'string' && !name) name = v;
-    if (k === 'provozovny' && Array.isArray(v)) lists.push(v);
+    if (k === 'provozovny' && Array.isArray(v)) lists.push({ list: v, parent: parent || {} });
   });
-  const rows = []; let found = 0;
-  lists.forEach((list) => list.forEach((p) => {
+  const byIcp = {}; const order = []; let found = 0;
+  lists.forEach((L) => L.list.forEach((p) => {
     found++;
     if (p.platnostDo && String(p.platnostDo).slice(0, 10) < today) return; /* zaniklá */
+    if (L.parent.datumZaniku && String(L.parent.datumZaniku).slice(0, 10) < today) return; /* zaniklá živnost */
     const a = addressText(p.sidloProvozovny || p.adresaProvozovny || p.adresa);
     const obory = (p.oboryCinnosti || []).filter((o) => !o.platnostDo).map((o) => o.oborNazev).filter(Boolean);
-    rows.push({
+    if (L.parent.predmetPodnikani) obory.push(String(L.parent.predmetPodnikani).replace(/\s+/g, ' ').trim());
+    const key = p.icp !== undefined && p.icp !== null ? String(p.icp) : ico + '@' + a.text;
+    if (byIcp[key]) { byIcp[key]['Obor'] += '; ' + obory.join('; '); return; }
+    byIcp[key] = {
       'IČP': p.icp !== undefined && p.icp !== null ? String(p.icp) : '',
       'IČO': ico, 'Název': p.nazev || name, 'Adresa': a.text, 'Městská část': a.part,
       'Obor': obory.join('; '), 'Od': p.platnostOd ? String(p.platnostOd).slice(0, 10) : ''
-    });
+    };
+    order.push(key);
   }));
-  return { rows: rows, found: found, name: name };
+  return { rows: order.map((k) => byIcp[k]), found: found, name: name };
 }
 function rowsToPrem(rows) {
   if (!rows.length) return [];
@@ -85,17 +92,18 @@ function rowsToPrem(rows) {
 }
 
 /* ---------- klient ARES ---------- */
-const stats = { calls: 0, notFound: 0, errors: 0, empty: 0 };
+const stats = { calls: 0, notFound: 0, errors: 0, empty: 0, codes: {} };
 async function fetchIco(ico) {
   for (let attempt = 0; attempt < 4; attempt++) {
     stats.calls++;
     try {
       const r = await fetch(ARES + '/' + ico, { headers: { Accept: 'application/json', 'User-Agent': 'radar-provozoven' } });
       if (r.status === 404) { stats.notFound++; return { missing: true }; }
+      if (r.status !== 200 && r.status !== 404) stats.codes[r.status] = (stats.codes[r.status] || 0) + 1;
       if (r.status === 429 || r.status >= 500) { await sleep(2000 * Math.pow(2, attempt)); continue; }
       if (!r.ok) { stats.errors++; return { error: 'HTTP ' + r.status }; }
       return { json: await r.json() };
-    } catch (e) { await sleep(1500 * (attempt + 1)); }
+    } catch (e) { stats.codes[e.cause && e.cause.code || e.name] = (stats.codes[e.cause && e.cause.code || e.name] || 0) + 1; await sleep(1500 * (attempt + 1)); }
   }
   stats.errors++;
   return { error: 'neodpovídá' };
@@ -146,7 +154,7 @@ async function readRos(today) {
         ico: H.findIndex((h) => h === 'ico'),
         born: find(/vznik|datumvz|dtvz|ddatvzn|zalozen/),
         ended: find(/zanik|datumza|dtza|ddatzan/),
-        seat: H.map((h, i) => (/sidlo|adr|psc|obec|ulice/.test(h) ? i : -1)).filter((i) => i >= 0)
+        seat: H.map((h, i) => (/sidlo|adr|psc|obec|obce|ulice/.test(h) ? i : -1)).filter((i) => i >= 0)
       };
       if (idx.ico < 0 || idx.born < 0) {
         throw new Error('V ROS nenalezen sloupec IČO nebo data vzniku. Sloupce: ' + header.join(' | '));
@@ -173,7 +181,7 @@ async function readRos(today) {
 /* prev = { premises: {id: premise} }; vrací { cur: [premise], silent: počet tiše přidaných, stats } */
 async function run(prev, today) {
   const st = fs.existsSync(STATE_FILE) ? JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')) : { fresh: {}, known: {}, cursor: '' };
-  const maxCalls = num(process.env.MAX_CALLS, 25000);
+  const maxCalls = num(process.env.MAX_CALLS, 60000);
   const deadline = Date.now() + num(process.env.MAX_MINUTES, 300) * 60000;
   const conc = num(process.env.CONCURRENCY, 4);
 
@@ -239,7 +247,7 @@ async function run(prev, today) {
   fs.mkdirSync(path.dirname(STATE_FILE), { recursive: true });
   fs.writeFileSync(STATE_FILE, JSON.stringify(st));
   console.log('ARES: dotazů ' + stats.calls + ', bez záznamu ' + stats.notFound + ', chyb ' + stats.errors + ', odpovědí bez provozoven ' + stats.empty +
-    ', prohledáno ' + Object.keys(result).length + ' IČO, tiše přidáno ' + silent + '.');
+    ', kódy chyb ' + JSON.stringify(stats.codes) + ', prohledáno ' + Object.keys(result).length + ' IČO, tiše přidáno ' + silent + '.');
   if (stats.calls > 50 && stats.errors > stats.calls * 0.5) throw new Error('ARES odpovídá chybami u většiny dotazů, zkontrolujte ARES_BASE a dostupnost.');
   return { cur: cur, silent: silent, stats: stats };
 }

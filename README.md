@@ -44,7 +44,7 @@ Důležité zjištění (26.–27. 11. 2026): otevřená data ČSÚ (ROS) obsahu
 
 1. **Nové firmy bez ohledu na sídlo:** z ROS vezme všechny subjekty vzniklé za posledních 90 dní a každou po 7 dnech znovu zkontroluje v ARES (provozovna se v rejstříku často objeví až později).
 2. **Firmy, které už mají provozovnu v P1/P2:** kontrola každé 3 dny (nová provozovna, zrušení, změna nájemce).
-3. **Pomalý průchod:** všechny firmy se sídlem v Praze 1/2 se postupně projdou podle IČO (dávka max. 25 000 dotazů na běh). První kolo trvá řádově dny. Dávno existující provozovny se uloží potichu jako výchozí stav, jako nové se hlásí jen ty, které vznikly za posledních 45 dní.
+3. **Pomalý průchod:** všechny firmy se sídlem v Praze 1/2 se postupně projdou podle IČO (dávka max. 60 000 dotazů na běh). První kolo trvá řádově dny. Dávno existující provozovny se uloží potichu jako výchozí stav, jako nové se hlásí jen ty, které vznikly za posledních 45 dní.
 
 **Co automat nezachytí:** starou firmu se sídlem mimo Prahu 1/2, která si poprvé otevře provozovnu v P1/P2. Není nová a nemáme ji v seznamu známých. Částečně pomůže proměnná `CRAWL_SEAT` (např. `Praha` místo výchozího `Praha ?[12]`), ale průchod se tím hodně prodlouží. Úplné pokrytí dá jen zdroj od Vodafonu nebo od dodavatele dat (viz níže).
 
