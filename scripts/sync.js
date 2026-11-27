@@ -117,6 +117,10 @@ async function notify(created) {
     fs.writeFileSync(CACHE, JSON.stringify(cache, null, 1));
   }
 
+  if (useAres && !cur.length && !Object.keys(prev.premises).length) {
+    console.log('Zatím nebyla nalezena žádná provozovna v ' + WANT.join('+') + ', data se nepřepisují.');
+    return;
+  }
   const data = {
     demo: false, generated: new Date().toISOString(),
     premises: Object.keys(out.state.premises).sort().map((k) => out.state.premises[k]),

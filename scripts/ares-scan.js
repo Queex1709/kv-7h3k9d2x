@@ -144,9 +144,9 @@ async function readRos(today) {
       const find = (re) => H.findIndex((h) => re.test(h));
       idx = {
         ico: H.findIndex((h) => h === 'ico'),
-        born: find(/vznik|datumvz|dtvz|zalozen/),
-        ended: find(/zanik|datumza|dtza/),
-        seat: H.map((h, i) => (/sidlo|adres|psc|obec|castobce|mestsk|okres/.test(h) ? i : -1)).filter((i) => i >= 0)
+        born: find(/vznik|datumvz|dtvz|ddatvzn|zalozen/),
+        ended: find(/zanik|datumza|dtza|ddatzan/),
+        seat: H.map((h, i) => (/sidlo|adr|psc|obec|ulice/.test(h) ? i : -1)).filter((i) => i >= 0)
       };
       if (idx.ico < 0 || idx.born < 0) {
         throw new Error('V ROS nenalezen sloupec IČO nebo data vzniku. Sloupce: ' + header.join(' | '));
@@ -158,7 +158,7 @@ async function readRos(today) {
     const ico = pad8(f[idx.ico]);
     if (!ico) continue;
     if (idx.ended >= 0 && f[idx.ended] && /\d/.test(f[idx.ended])) continue; /* zaniklé */
-    const born = String(f[idx.born] || '').slice(0, 10).replace(/^(\d{1,2})\.(\d{1,2})\.(\d{4}).*$/, (m, d, mo, y) => y + '-' + ('0' + mo).slice(-2) + '-' + ('0' + d).slice(-2));
+    const born = String(f[idx.born] || '').trim().replace(/^(\d{4})(\d\d)(\d\d)$/, '$1-$2-$3').slice(0, 10).replace(/^(\d{1,2})\.(\d{1,2})\.(\d{4}).*$/, (m, d, mo, y) => y + '-' + ('0' + mo).slice(-2) + '-' + ('0' + d).slice(-2));
     if (/^\d{4}-\d\d-\d\d$/.test(born) && born >= watchFrom) fresh.push(ico);
     if (idx.seat.length && seatRe.test(idx.seat.map((i) => f[i]).join(' '))) seat.push(ico);
   }
