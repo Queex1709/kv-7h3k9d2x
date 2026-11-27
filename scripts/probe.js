@@ -7,12 +7,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const txt = await res.text();
   const lines = txt.split(/\r?\n/);
   console.log('HEAD:', lines[0]);
-  const hdr = lines[0].split(';').map((s) => s.replace(/"/g, ''));
-  const col = (n) => hdr.indexOf(n);
-  const prague = lines.filter((l) => /;"?1[12][08]\s?00"?;|Praha ?[12]\b/.test(l));
-  console.log('Řádků v prvních 20 MB: ' + lines.length + ', pražských 1/2 (hrubě): ' + prague.length);
-  prague.slice(0, 6).forEach((l) => console.log('SAMPLE:', l.slice(0, 400)));
-  const icos = prague.slice(0, 60).map((l) => l.split(';')[col('ICO')].replace(/"/g, '').padStart(8, '0'));
+  const fs = require('fs');
+  const cut = txt.slice(0, txt.lastIndexOf('\n'));
+  fs.writeFileSync('/tmp/ros-head.csv', cut);
+  process.env.ROS_FILE = '/tmp/ros-head.csv';
+  const A = require('./ares-scan.js');
+  const today = new Date().toISOString().slice(0, 10);
+  const ros = await A.readRos(today);
+  console.log('READROS na prvních 20 MB: nové ' + ros.fresh.length + ', sídlo P1/P2 ' + ros.seat.length);
+  const icos = ros.seat.slice(0, 60);
+  if (!icos.length) { console.log('ŽÁDNÁ IČO SE SÍDLEM'); return; }
   let shown = 0, empty = 0, withProv = 0; const codes = {};
   for (const ico of icos) {
     const t0 = Date.now();

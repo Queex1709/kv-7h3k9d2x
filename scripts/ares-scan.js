@@ -244,4 +244,4 @@ async function run(prev, today) {
   return { cur: cur, silent: silent, stats: stats };
 }
 
-module.exports = { run, extractRows, rowsToPrem, addressText, readRos };
+module.exports = { splitLine, run, extractRows, rowsToPrem, addressText, readRos };
