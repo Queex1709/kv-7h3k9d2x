@@ -70,5 +70,69 @@
  "Maltézské náměstí 480/8, 11800 Praha, Czechia": {
   "lat": 50.08634,
   "lon": 14.40489
+ },
+ "Karlovo náměstí 292/15, 12000 Praha, Czechia": {
+  "lat": 50.07686,
+  "lon": 14.41859
+ },
+ "Celetná 588/29, 11000 Praha, Czechia": {
+  "lat": 50.08734,
+  "lon": 14.4261
+ },
+ "Nerudova 224/42, 11800 Praha, Czechia": {
+  "lat": 50.0886,
+  "lon": 14.39776
+ },
+ "Nerudova 235/43, 11800 Praha, Czechia": {
+  "lat": 50.08846,
+  "lon": 14.39749
+ },
+ "Karmelitská 379/18, 11800 Praha, Czechia": {
+  "lat": 50.08629,
+  "lon": 14.40418
+ },
+ "Římská 1276/36, 12000 Praha, Czechia": {
+  "lat": 50.0768,
+  "lon": 14.4366
+ },
+ "Řetězová 244/10, 11000 Praha, Czechia": {
+  "lat": 50.0854,
+  "lon": 14.41755
+ },
+ "Václavské náměstí 785/28, 11000 Praha, Czechia": {
+  "lat": 50.0826,
+  "lon": 14.42534
+ },
+ "Vinohradská 1596/29, 12000 Praha, Czechia": {
+  "lat": 50.07806,
+  "lon": 14.43704
+ },
+ "Lípová 511/15, 12000 Praha, Czechia": {
+  "lat": 50.07536,
+  "lon": 14.42382
+ },
+ "Vítězná 443/12, 11800 Praha, Czechia": {
+  "lat": 50.08131,
+  "lon": 14.40585
+ },
+ "Francouzská 554/15, 12000 Praha, Czechia": {
+  "lat": 50.07396,
+  "lon": 14.43988
+ },
+ "U Prašného mostu 53/7, 11800 Praha, Czechia": {
+  "lat": 50.0924,
+  "lon": 14.39828
+ },
+ "Na Poříčí 1071/17, 11000 Praha, Czechia": {
+  "lat": 50.08993,
+  "lon": 14.43326
+ },
+ "Dušní 8/11, 11000 Praha, Czechia": {
+  "lat": 50.09053,
+  "lon": 14.42035
+ },
+ "U půjčovny 954/6, 11000 Praha, Czechia": {
+  "lat": 50.08401,
+  "lon": 14.43119
  }
 }
