@@ -134,5 +134,41 @@
  "U půjčovny 954/6, 11000 Praha, Czechia": {
   "lat": 50.08401,
   "lon": 14.43119
+ },
+ "Nerudova 220/34, 11800 Praha, Czechia": {
+  "lat": 50.08855,
+  "lon": 14.39838
+ },
+ "Petrská 1132/4, 11000 Praha, Czechia": {
+  "lat": 50.09118,
+  "lon": 14.43268
+ },
+ "Revoluční 1546/24, 11000 Praha, Czechia": {
+  "lat": 50.09179,
+  "lon": 14.4277
+ },
+ "Řeznická 1741/21, 11000 Praha, Czechia": {
+  "lat": 50.07805,
+  "lon": 14.42445
+ },
+ "Jungmannovo náměstí 767/6, 11000 Praha, Czechia": {
+  "lat": 50.08343,
+  "lon": 14.42295
+ },
+ "Újezd 409/19, 11800 Praha, Czechia": {
+  "lat": 50.08301,
+  "lon": 14.40432
+ },
+ "Kateřinská 2133/7b, 12000 Praha, Czechia": {
+  "lat": 50.0743,
+  "lon": 14.42486
+ },
+ "Opletalova 933/13, 11000 Praha, Czechia": {
+  "lat": 50.08217,
+  "lon": 14.43077
+ },
+ "Zlatnická 1123/9, 11000 Praha, Czechia": {
+  "lat": 50.09043,
+  "lon": 14.43204
  }
 }
