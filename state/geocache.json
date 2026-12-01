@@ -170,5 +170,29 @@
  "Zlatnická 1123/9, 11000 Praha, Czechia": {
   "lat": 50.09043,
   "lon": 14.43204
+ },
+ "Rybná 650/3, 11000 Praha, Czechia": {
+  "lat": 50.08804,
+  "lon": 14.42617
+ },
+ "Příčná 1892/4, 11000 Praha, Czechia": {
+  "lat": 50.07782,
+  "lon": 14.42282
+ },
+ "Politických vězňů 912/10, 11000 Praha, Czechia": {
+  "lat": 50.08246,
+  "lon": 14.4296
+ },
+ "Lublaňská 1916/17, 12000 Praha, Czechia": {
+  "lat": 50.07103,
+  "lon": 14.43198
+ },
+ "Ostrčilovo náměstí 462/4, 12800 Praha, Czechia": {
+  "lat": 50.06522,
+  "lon": 14.42483
+ },
+ "Dlouhá 741/13, 11000 Praha, Czechia": {
+  "lat": 50.08989,
+  "lon": 14.4234
  }
 }
