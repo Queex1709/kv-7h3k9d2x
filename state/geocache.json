@@ -198,5 +198,25 @@
  "Štěpánská 704/61, 11000 Praha, Czechia": {
   "lat": 50.08096,
   "lon": 14.42642
+ },
+ "Opletalova 1535/4, 11000 Praha, Czechia": {
+  "lat": 50.08095,
+  "lon": 14.42933
+ },
+ "Senovážné náměstí 978/23, 11000 Praha, Czechia": {
+  "lat": 50.08552,
+  "lon": 14.4316
+ },
+ "Václavské náměstí 846/1, 11000 Praha, Czechia": {
+  "lat": 50.08434,
+  "lon": 14.42447
+ },
+ "Na Kozačce 1272/12, 12000 Praha, Czechia": {
+  "lat": 50.07132,
+  "lon": 14.44299
+ },
+ "Na příkopě 853/12, 11000 Praha, Czechia": {
+  "lat": 50.08501,
+  "lon": 14.42513
  }
 }
