@@ -218,5 +218,25 @@
  "Na příkopě 853/12, 11000 Praha, Czechia": {
   "lat": 50.08501,
   "lon": 14.42513
+ },
+ "Dlouhá 730/35, 11000 Praha, Czechia": {
+  "lat": 50.09075,
+  "lon": 14.42626
+ },
+ "Anny Letenské 1206/6, 12000 Praha, Czechia": {
+  "lat": 50.07721,
+  "lon": 14.4377
+ },
+ "U železné lávky 567/12, 11800 Praha, Czechia": {
+  "lat": 50.09109,
+  "lon": 14.41075
+ },
+ "Na Kampě 497/3, 11800 Praha, Czechia": {
+  "lat": 50.08601,
+  "lon": 14.40834
+ },
+ "Nerudova 243/27, 11800 Praha, Czechia": {
+  "lat": 50.08844,
+  "lon": 14.39886
  }
 }
