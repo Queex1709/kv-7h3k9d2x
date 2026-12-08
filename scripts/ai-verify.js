@@ -7,12 +7,15 @@ const path = require('path');
 const DATA = path.join(__dirname, '..', 'site', 'data', 'data.json');
 const OUT = path.join(__dirname, '..', 'site', 'data', 'ai-verify.json');
 const KEY = process.env.GEMINI_API_KEY;
-const MODEL = process.env.GEMINI_MODEL || 'gemini-flash-latest';
+const MODELS = (process.env.GEMINI_MODEL || 'gemini-flash-latest,gemini-3.5-flash,gemini-3.5-flash-lite').split(',');
+let searchOn = true;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const MAX = +process.env.AI_MAX || 40;
 const DAYS = +process.env.AI_DAYS || 30;
 const GAP_MS = +process.env.AI_GAP_MS || 6000;
 
-function prompt(e) {
+function prompt(e, grounded) {
+  if (!grounded) return 'Jsi pomocník obchodního týmu operátora. K webu nemáš přístup, odhaduj jen z názvu a oboru. Firma: ' + e.name + '\nAdresa: ' + e.street + ', Praha\n' + (e.obor ? 'Předmět podnikání: ' + String(e.obor).slice(0, 200) + '\n' : '') + 'Odpověz POUZE JSON objektem: {"typ":"večerka|tabák|vietnamská prodejna|suvenýry|směnárna|potraviny|gastro|služby|jiné","poznamka":"max 100 znaků česky, proč tento typ"}. Při nejistotě typ "jiné".';
   return 'Jsi pomocník obchodního týmu operátora. Ověř pomocí vyhledávání na webu, zda na této adrese v Praze skutečně funguje (nebo se otevírá) prodejna či provozovna.\n' +
     'Firma: ' + e.name + (e.ico ? ' (IČO ' + e.ico + ')' : '') + '\nAdresa provozovny: ' + e.street + ', ' + (e.psc || '') + ' Praha (' + (e.dist === 'P1' ? 'Praha 1' : 'Praha 2') + ')\n' +
     (e.obor ? 'Předmět podnikání: ' + String(e.obor).slice(0, 200) + '\n' : '') +
@@ -20,24 +23,39 @@ function prompt(e) {
     '"ano" = našel jsi doklad, že tam provozovna je. "ne" = zjevně zrušená/nesedí. "nejasne" = nenašel jsi nic spolehlivého. Nevymýšlej si, při nejistotě dej "nejasne".';
 }
 
-async function ask(e) {
-  const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + MODEL + ':generateContent';
-  const r = await fetch(url, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': KEY },
-    body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt(e) }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 0.1 } })
-  });
-  if (r.status === 429) { const err = new Error('limit'); err.limit = true; throw err; }
-  if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + (await r.text()).slice(0, 200));
+async function call(model, e, grounded) {
+  const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent';
+  const body = { contents: [{ role: 'user', parts: [{ text: prompt(e, grounded) }] }], generationConfig: { temperature: 0.1 } };
+  if (grounded) body.tools = [{ google_search: {} }];
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': KEY }, body: JSON.stringify(body) });
+  if (!r.ok) { const err = new Error('HTTP ' + r.status + ' ' + model); err.status = r.status; throw err; }
   const j = await r.json();
   const c = j.candidates && j.candidates[0];
   const text = ((c && c.content && c.content.parts) || []).map((p) => p.text || '').join('');
   const m = text.match(/\{[\s\S]*\}/);
   if (!m) throw new Error('bez JSON: ' + text.slice(0, 100));
   const o = JSON.parse(m[0]);
-  const v = ['ano', 'ne', 'nejasne'].includes(o.verdikt) ? o.verdikt : 'nejasne';
   const chunks = (c.groundingMetadata && c.groundingMetadata.groundingChunks) || [];
   const src = chunks.map((x) => x.web && x.web.uri).filter(Boolean).slice(0, 2);
-  return { v, t: String(o.typ || '').slice(0, 40), n: String(o.poznamka || '').slice(0, 160), src, at: new Date().toISOString().slice(0, 10) };
+  const v = grounded && ['ano', 'ne', 'nejasne'].includes(o.verdikt) ? o.verdikt : 'nejasne';
+  return { v, g: grounded && src.length > 0, t: String(o.typ || '').slice(0, 40), n: String(o.poznamka || '').slice(0, 160), src, at: new Date().toISOString().slice(0, 10) };
+}
+
+/* Zkouší modely v pořadí; 503/500 zkusí znovu, 429 u vyhledávání vypne web a pokračuje bez něj. */
+async function ask(e) {
+  for (const model of MODELS) {
+    for (let k = 0; k < 3; k++) {
+      try { return await call(model, e, searchOn); }
+      catch (err) {
+        if (err.status === 429 && searchOn) { console.log('  vyhledávání na webu bez kvóty, pokračuji bez něj (jen odhad typu).'); searchOn = false; k--; continue; }
+        if (err.status === 429) { const q = new Error('limit'); q.limit = true; throw q; }
+        if (err.status === 503 || err.status === 500) { await sleep(5000 * (k + 1)); continue; }
+        if (err.status === 404) break;
+        throw err;
+      }
+    }
+  }
+  throw new Error('žádný model neodpověděl');
 }
 
 (async () => {

@@ -146,7 +146,8 @@
   function aiBadge(e) {
     var a = state.aiv && state.aiv[e.id]; if (!a) return '';
     var cls = a.v === 'ano' ? 't-nova' : (a.v === 'ne' ? 'd-no' : 'd-yes');
-    var lab = a.v === 'ano' ? 'AI: potvrzeno' : (a.v === 'ne' ? 'AI: nesedí' : 'AI: nejasné');
+    var lab = !a.g ? 'AI: odhad typu' : (a.v === 'ano' ? 'AI: potvrzeno' : (a.v === 'ne' ? 'AI: nesedí' : 'AI: nejasné'));
+    if (!a.g) cls = 'd-yes';
     var src = (a.src && a.src[0]) ? ' <a class="maplink" href="' + esc(a.src[0]) + '" target="_blank" rel="noopener noreferrer"><span>zdroj</span></a>' : '';
     return '<div class="sub" style="margin-top:4px"><span class="badge sm ' + cls + '" title="Gemini s vyhledáváním na webu, jen orientační">' + lab + '</span>' + (a.t ? ' ' + esc(a.t) : '') + src + (a.n ? '<br>' + esc(a.n) : '') + '</div>';
   }
