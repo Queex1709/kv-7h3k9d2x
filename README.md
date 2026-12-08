@@ -107,6 +107,21 @@ Záložka **AI** umí chatovat nad daty, která právě vidíte (podle filtrů):
 
 AI dostane souhrn čísel a až 60 nejnovějších událostí jako text. Odpovědi je třeba kontrolovat.
 
+## 7b. AI ověření, třídění a notifikace (nastavení klíčů)
+
+V repozitáři: Settings → Secrets and variables → Actions → New repository secret.
+
+| Secret | K čemu |
+|---|---|
+| `GEMINI_API_KEY` | klíč z Google AI Studio; zapne AI třídění provozoven (večerka, tabák, vietnamská prodejna, kancelář…) a AI poznámky k novým místům |
+| `NTFY_TOPIC` | tajný název tématu v aplikaci ntfy; zapne push notifikace do mobilu o nových místech |
+
+- AI třídění (`scripts/ai-classify.js`) jde po dávkách, jeden běh zvládne přibližně 3 000 míst, zbytek se doplní v dalších nocích. Výsledek je v `site/data/ai-types.json`. Použije se jen odhad se střední nebo vysokou jistotou.
+- Kanceláře se v aplikaci výchozím nastavením skrývají (karty SIM se tam nedistribuují). Přepínač **Bez kanceláří** je mezi rychlými filtry.
+- AI ověření nových míst (`scripts/ai-verify.js`) bez fakturace u Googlu jen odhadne typ; skutečné ověření na webu vyžaduje klíč s kvótou na vyhledávání.
+- Notifikace (`scripts/notify.js`) chodí po nočním běhu jen o nových místech, která ještě nebyla oznámena. Stav je v `state/notified.json`.
+- Skóre leadů a štítek HORKÝ: čerstvost + typ provozu + AI. Místa s naší distribucí skóre nemají.
+
 ## 8. Poznámky
 
 - Plánované úlohy GitHub Actions se mohou zpozdit. Pokud vím, ve veřejném repozitáři se po 60 dnech bez aktivity vypínají. Případně je znovu zapněte v záložce Actions.

@@ -19,6 +19,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
 
@@ -35,18 +36,24 @@ jobs:
       # Vypnout ji lze proměnnou SYNC=off (Settings → Secrets and variables → Actions → Variables).
       - name: Synchronizace dat
         if: ${{ vars.SYNC != 'off' && github.event_name != 'push' }}
-        timeout-minutes: 340
+        timeout-minutes: 270
         env:
+          MAX_MINUTES: '240'
           MODE: ${{ vars.SOURCE_URL == '' && 'ares' || '' }}
           SOURCE_URL: ${{ vars.SOURCE_URL }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           NOTIFY_WEBHOOK_URL: ${{ secrets.NOTIFY_WEBHOOK_URL }}
-        run: node scripts/sync.js || (echo 'První pokus selhal, opakuji za 90 s.'; sleep 90; node scripts/sync.js)
+        run: |
+          start=$(date +%s)
+          node scripts/sync.js || {
+            # druhý pokus jen při brzkém selhání (např. výpadek stahování), ne po hodinách běhu
+            if [ $(( $(date +%s) - start )) -lt 900 ]; then echo 'První pokus selhal brzy, opakuji za 90 s.'; sleep 90; MAX_MINUTES=200 node scripts/sync.js; else exit 1; fi
+          }
 
       - name: AI ověření nových provozoven (Gemini)
         if: ${{ vars.SYNC != 'off' && github.event_name != 'push' }}
         continue-on-error: true
-        timeout-minutes: 20
+        timeout-minutes: 15
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: node scripts/ai-verify.js
@@ -54,7 +61,7 @@ jobs:
       - name: AI třídění provozoven (Gemini)
         if: ${{ vars.SYNC != 'off' && github.event_name != 'push' }}
         continue-on-error: true
-        timeout-minutes: 60
+        timeout-minutes: 30
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: node scripts/ai-classify.js
