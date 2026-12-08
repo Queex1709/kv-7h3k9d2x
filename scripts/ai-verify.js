@@ -66,7 +66,7 @@ async function ask(e) {
   try { out = JSON.parse(fs.readFileSync(OUT, 'utf8')); } catch (x) {}
   const since = new Date(Date.now() - DAYS * 864e5).toISOString().slice(0, 10);
   const todo = (data.events || []).filter((e) => e.type !== 'zruseno' && e.d >= since && !out[e.id]).slice(0, MAX);
-  console.log('AI ověření: ' + todo.length + ' událostí ke kontrole, model ' + MODEL);
+  console.log('AI ověření: ' + todo.length + ' událostí ke kontrole, modely ' + MODELS.join(','));
   let ok = 0;
   for (const e of todo) {
     try { out[e.id] = await ask(e); ok++; console.log('  ' + e.name + ' → ' + out[e.id].v + ' (' + out[e.id].t + ')'); }
