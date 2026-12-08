@@ -672,7 +672,7 @@
       }
       kvSet('lastSeen', todayIso());
       render();
-      if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(function () { /* bez offline režimu */ });
+      if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').then(function (reg) { try { reg.update(); } catch (x) { /* nic */ } }).catch(function () { /* bez offline režimu */ });
     });
   }
   init();

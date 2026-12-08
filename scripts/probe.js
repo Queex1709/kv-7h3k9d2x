@@ -1,29 +1,30 @@
 'use strict';
-/* Diagnostika: proč ARES vrací 403 – podle právní formy subjektu a rychlosti. */
-const ARES = 'https://ares.gov.cz/ekonomicke-subjekty-v-be/rest/ekonomicke-subjekty-rzp';
-const A = require('./ares-scan.js');
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/* Diagnostika ARES: jaké má API vyhledávání a oznamování změn (výpis cest, parametrů a zkušební dotaz). */
+const B = 'https://ares.gov.cz/ekonomicke-subjekty-v-be';
+async function get(u, o) { try { const r = await fetch(u, o); return { s: r.status, t: await r.text() }; } catch (e) { return { s: 0, t: String(e.message) }; } }
 (async () => {
-  const res = await fetch('https://opendata.csu.gov.cz/soubory/od/od_org03/res_data.csv', { headers: { Range: 'bytes=0-120000000' } });
-  const txt = await res.text();
-  const lines = txt.slice(0, txt.lastIndexOf('\n')).split(/\r?\n/);
-  const H = lines[0].split(','); const ix = (n) => H.indexOf(n);
-  const by = {};
-  for (let i = 1; i < lines.length; i++) {
-    const f = A.splitLine(lines[i], ',');
-    if (f[ix('DDATZAN')] || !/Praha/.test(f[ix('OBEC_TEXT')])) continue;
-    const forma = f[ix('FORMA')]; (by[forma] = by[forma] || []).push(f[0].padStart(8, '0'));
+  for (const u of [B + '/v3/api-docs', B + '/v3/api-docs/ekonomicke-subjekty', 'https://ares.gov.cz/ekonomicke-subjekty-v-be/v3/api-docs?group=all']) {
+    const r = await get(u); console.log('DOCS ' + u + ' -> ' + r.s + ' ' + r.t.length);
+    if (r.s !== 200) continue;
+    let j; try { j = JSON.parse(r.t); } catch (e) { console.log('DOCS není JSON: ' + r.t.slice(0, 200)); continue; }
+    console.log('PATHS: ' + Object.keys(j.paths || {}).map((p) => p + ' [' + Object.keys(j.paths[p]).join(',') + ']').join(' | '));
+    const sch = (j.components && j.components.schemas) || {};
+    Object.keys(sch).filter((k) => /vyhled|notif|zmen|davk|filtr/i.test(k)).forEach((k) => {
+      console.log('SCHEMA ' + k + ': ' + JSON.stringify(sch[k].properties ? Object.keys(sch[k].properties) : sch[k]).slice(0, 700));
+    });
+    break;
   }
-  console.log('FORMY: ' + Object.keys(by).map((k) => k + '=' + by[k].length).join(' '));
-  for (const forma of Object.keys(by).sort((a, b) => by[b].length - by[a].length).slice(0, 5)) {
-    const sample = by[forma].filter((_, i) => i % Math.max(1, Math.floor(by[forma].length / 40)) === 0).slice(0, 40);
-    const codes = {}; let b403 = '';
-    for (const ico of sample) {
-      const r = await fetch(ARES + '/' + ico, { headers: { Accept: 'application/json' } }).catch(() => ({ status: 0, text: async () => '' }));
-      codes[r.status] = (codes[r.status] || 0) + 1;
-      if (r.status === 403 && !b403) b403 = ico + ' ' + (await r.text()).slice(0, 400);
-      await sleep(250);
-    }
-    console.log('FORMA ' + forma + ': ' + JSON.stringify(codes) + (b403 ? ' | 403: ' + b403 : ''));
+  /* zkušební vyhledání subjektů podle sídla (Praha 1 – kód MČ 500054) */
+  const body = { start: 0, pocet: 3, sidlo: { kodObce: 554782, kodMestskeCastiObvodu: 500054 } };
+  for (const ep of ['/rest/ekonomicke-subjekty/vyhledat', '/rest/ekonomicke-subjekty-rzp/vyhledat']) {
+    const r = await get(B + ep, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) });
+    console.log('SEARCH ' + ep + ' -> ' + r.s + ' ' + r.t.slice(0, 900));
+  }
+  const body2 = { start: 0, pocet: 3, sidlo: { kodObce: 554782 }, razeni: ['-datumVzniku'] };
+  const r2 = await get(B + '/rest/ekonomicke-subjekty/vyhledat', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body2) });
+  console.log('SEARCH2 řazení podle vzniku -> ' + r2.s + ' ' + r2.t.slice(0, 700));
+  for (const ep of ['/rest/ekonomicke-subjekty-notifikace', '/rest/ekonomicke-subjekty-notifikace/vyhledat', '/rest/notifikace', '/rest/ekonomicke-subjekty-rzp/notifikace']) {
+    const r = await get(B + ep, { headers: { Accept: 'application/json' } });
+    console.log('NOTIF ' + ep + ' -> ' + r.s + ' ' + r.t.slice(0, 200));
   }
 })();
