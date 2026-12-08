@@ -294,6 +294,15 @@
     if (tiles) map.removeLayer(tiles);
     tiles = L.tileLayer(t.url, { subdomains: t.sub, maxZoom: 19, attribution: t.att, detectRetina: false }).addTo(map);
     tiles.bringToBack();
+    /* když se podkladové dlaždice nenačtou (blokování, výpadek), přepne se samo na OpenStreetMap */
+    var okN = 0, errN = 0, cur = tiles;
+    cur.on('tileload', function () { okN++; });
+    cur.on('tileerror', function () {
+      errN++;
+      if (cur === tiles && key !== 'osm' && okN === 0 && errN >= 4) {
+        state.mapStyle = 'osm'; lsSet('radar-mapstyle', 'osm'); applyTiles();
+      }
+    });
     Array.prototype.forEach.call(document.querySelectorAll('#mapStyle button'), function (b) { b.classList.toggle('on', b.getAttribute('data-style') === st); });
   }
   function popupHtml(p, ev) {
