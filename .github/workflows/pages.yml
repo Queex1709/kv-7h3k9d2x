@@ -43,6 +43,14 @@ jobs:
           NOTIFY_WEBHOOK_URL: ${{ secrets.NOTIFY_WEBHOOK_URL }}
         run: node scripts/sync.js
 
+      - name: AI ověření nových provozoven (Gemini)
+        if: ${{ vars.SYNC != 'off' && github.event_name != 'push' }}
+        continue-on-error: true
+        timeout-minutes: 20
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: node scripts/ai-verify.js
+
       - name: Uložit nová data do repozitáře
         if: ${{ vars.SYNC != 'off' && github.event_name != 'push' }}
         run: |

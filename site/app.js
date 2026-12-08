@@ -113,6 +113,9 @@
     return fetch('data/data.json', { cache: 'no-cache' }).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.json();
+    }).then(function (data) {
+      return fetch('data/ai-verify.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : {}; })
+        .catch(function () { return {}; }).then(function (aiv) { state.aiv = aiv || {}; return data; });
     });
   }
 
@@ -140,6 +143,13 @@
   }
   function typeBadge(e, sm) { var t = TYPE[e.type]; return '<span class="badge' + (sm ? ' sm' : '') + ' t-' + e.type + '">' + t.label + '</span>'; }
   function distBadge(x, sm) { var y = distribOf(x); return '<span class="badge' + (sm ? ' sm' : '') + ' ' + (y ? 'd-yes' : 'd-no') + '">' + (y ? 'Máme distribuci' : 'Bez distribuce') + '</span>'; }
+  function aiBadge(e) {
+    var a = state.aiv && state.aiv[e.id]; if (!a) return '';
+    var cls = a.v === 'ano' ? 't-nova' : (a.v === 'ne' ? 'd-no' : 'd-yes');
+    var lab = a.v === 'ano' ? 'AI: potvrzeno' : (a.v === 'ne' ? 'AI: nesedí' : 'AI: nejasné');
+    var src = (a.src && a.src[0]) ? ' <a class="maplink" href="' + esc(a.src[0]) + '" target="_blank" rel="noopener noreferrer"><span>zdroj</span></a>' : '';
+    return '<div class="sub" style="margin-top:4px"><span class="badge sm ' + cls + '" title="Gemini s vyhledáváním na webu, jen orientační">' + lab + '</span>' + (a.t ? ' ' + esc(a.t) : '') + src + (a.n ? '<br>' + esc(a.n) : '') + '</div>';
+  }
   function statusPill(e) {
     var st = statusOf(e), s = STATUS[st];
     return '<span class="p s-' + st + '"><span>' + s.label + '</span>' +
@@ -222,7 +232,7 @@
         '<div role="cell" style="min-width:0"><div class="b">' + esc(e.name) + '</div><div class="sub num-t">IČO ' + esc(e.ico || '—') + (icpOf(e.id) ? ' · IČP ' + esc(icpOf(e.id)) : '') + '</div>' +
           (e.type === 'najemce' && e.prevName ? '<div class="prev">Dříve: ' + esc(e.prevName) + (e.prevIco ? ' (IČO ' + esc(e.prevIco) + ')' : '') + '</div>' : '') + '</div>' +
         '<div role="cell" style="min-width:0"><div style="font-weight:500">' + esc(e.street) + '</div><div class="sub">' + esc((e.psc || '') + ' ' + distName(e.dist)) + '</div>' + mapLink(e) + '</div>' +
-        '<div role="cell" style="min-width:0"><div class="b">' + catName(e) + '</div><div class="sub">' + esc(naceText(e)) + '</div></div>' +
+        '<div role="cell" style="min-width:0"><div class="b">' + catName(e) + '</div><div class="sub">' + esc(naceText(e)) + '</div>' + aiBadge(e) + '</div>' +
         '<div role="cell">' + distBadge(e) + '</div>' +
         '<div role="cell">' + (e.type === 'zruseno' ? '<span class="sub">—</span>' :
           '<button type="button" class="cycle" data-act="cycle" data-val="' + esc(e.id) + '" aria-label="Stav oslovení: ' + STATUS[statusOf(e)].label + '. Změnit na ' + STATUS[NEXT[statusOf(e)]].label + '">' + statusPill(e) + '</button>') + '</div>' +
