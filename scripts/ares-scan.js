@@ -142,12 +142,37 @@ function splitLine(line, delim) {
   }
   out.push(cur); return out;
 }
+/* Stáhne velký soubor s opakováním; po přerušení naváže (Range), a když server Range neumí, začne znovu. */
+async function downloadResumable(url, file) {
+  const fsp = fs.promises;
+  fs.rmSync(file, { force: true });
+  let total = 0, lastErr = null;
+  for (let attempt = 1; attempt <= 8; attempt++) {
+    let have = 0; try { have = fs.statSync(file).size; } catch (e) { have = 0; }
+    try {
+      const headers = { 'User-Agent': 'radar-provozoven' };
+      if (have > 0) headers.Range = 'bytes=' + have + '-';
+      const res = await fetch(url, { headers });
+      if (res.status === 416 && have > 0) return; /* už je celé */
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      let flags = 'w';
+      if (have > 0 && res.status === 206) flags = 'a'; else have = 0;
+      if (!total) { const cl = +res.headers.get('content-length'); if (cl) total = cl + have; }
+      await require('stream/promises').pipeline(require('stream').Readable.fromWeb(res.body), fs.createWriteStream(file, { flags }));
+      const size = (await fsp.stat(file)).size;
+      if (total && size < total) throw new Error('neúplné: ' + size + ' z ' + total);
+      return;
+    } catch (e) {
+      lastErr = e; console.log('Stažení ROS: pokus ' + attempt + ' přerušen (' + e.message + '), zkouším znovu.');
+      await new Promise((r) => setTimeout(r, 4000 * attempt));
+    }
+  }
+  throw new Error('Stažení ROS selhalo: ' + (lastErr && lastErr.message));
+}
 async function openRos() {
   if (process.env.ROS_FILE) return { stream: fs.createReadStream(process.env.ROS_FILE, 'utf8'), done: () => {} };
   const tmp = path.join(os.tmpdir(), 'radar-ros.' + (/\.zip(\?|$)/i.test(ROS_URL) ? 'zip' : 'csv'));
-  const res = await fetch(ROS_URL, { headers: { 'User-Agent': 'radar-provozoven' } });
-  if (!res.ok) throw new Error('Stažení ROS selhalo: HTTP ' + res.status);
-  await require('stream/promises').pipeline(require('stream').Readable.fromWeb(res.body), fs.createWriteStream(tmp));
+  await downloadResumable(ROS_URL, tmp);
   if (/\.zip$/.test(tmp)) {
     const p = spawn('unzip', ['-p', tmp]); p.stdout.setEncoding('utf8');
     return { stream: p.stdout, done: () => fs.rmSync(tmp, { force: true }) };
