@@ -225,9 +225,16 @@
 
   function renderEvents(list) {
     var today = todayIso(), yest = addDays(today, -1);
+    var lastDay = '';
     $('evRows').innerHTML = list.map(function (e) {
       var rel = e.d === today ? 'dnes' : (e.d === yest ? 'včera' : '');
-      return '<div class="row" role="row">' +
+      var hd = '';
+      if (e.d !== lastDay) {
+        lastDay = e.d;
+        var dn = list.filter(function (x) { return x.d === e.d; }).length;
+        hd = '<div class="dayhd"><b>' + (rel ? rel.charAt(0).toUpperCase() + rel.slice(1) + ' · ' : '') + fmtDate(e.d) + '</b><span>' + dn + (dn === 1 ? ' změna' : (dn < 5 ? ' změny' : ' změn')) + '</span></div>';
+      }
+      return hd + '<div class="row" role="row">' +
         '<div role="cell"><div class="b num-t">' + fmtDate(e.d) + '</div>' + (rel ? '<div class="sub">' + rel + '</div>' : '') + '</div>' +
         '<div role="cell">' + typeBadge(e) + '</div>' +
         '<div role="cell" style="min-width:0"><div class="b">' + esc(e.name) + '</div><div class="sub num-t">IČO ' + esc(e.ico || '—') + (icpOf(e.id) ? ' · IČP ' + esc(icpOf(e.id)) : '') + '</div>' +
@@ -242,8 +249,8 @@
   }
 
   function renderBoard(list) {
-    var leads = list.filter(function (e) { return e.type !== 'zruseno'; });
-    $('view-board').innerHTML = ['novy', 'osloveno', 'uzavreno'].map(function (s) {
+    var leads = list.filter(function (e) { return e.type !== 'zruseno' && !distribOf(e); });
+    $('view-board').innerHTML = '<div class="boardnote">Obchodní příležitosti: jen místa, kde ještě nemáme distribuci. Karty posouváte mezi sloupci a stav se ukládá.</div><div class="boardcols">' + ['novy', 'osloveno', 'uzavreno'].map(function (s) {
       var items = leads.filter(function (e) { return statusOf(e) === s; });
       var body = items.length ? items.map(function (e) {
         return '<div class="kc" draggable="true" data-id="' + esc(e.id) + '">' +
@@ -251,11 +258,11 @@
           '<div class="b">' + esc(e.name) + '</div><div class="sub num-t">IČO ' + esc(e.ico || '—') + '</div>' +
           '<div style="margin-top:2px;font-size:13px">' + esc(e.street) + ', ' + esc(distName(e.dist)) + '</div>' +
           (e.type === 'najemce' && e.prevName ? '<div class="prev">Dříve: ' + esc(e.prevName) + '</div>' : '') +
-          '<div class="sub">' + catName(e) + ' · ' + fmtDate(e.d) + '</div>' + mapLink(e) +
+          '<div class="sub">' + catName(e) + ' · ' + fmtDate(e.d) + '</div>' + aiBadge(e) + mapLink(e) +
           '<button type="button" class="kmove" data-act="cycle" data-val="' + esc(e.id) + '">' + (s === 'uzavreno' ? 'Vrátit na Nový lead' : 'Posunout na: ' + STATUS[NEXT[s]].label) + '</button></div>';
       }).join('') : '<div class="colempty">Zatím nic. Karty sem můžete přetáhnout myší.</div>';
       return '<div class="col" data-drop="' + s + '"><div class="colhd" style="border-top-color:' + STATUS[s].bar + '"><b>' + STATUS[s].label + '</b><span class="cnt">' + items.length + '</span></div><div class="colbody">' + body + '</div></div>';
-    }).join('');
+    }).join('') + '</div>';
     return leads.length;
   }
 
@@ -278,31 +285,24 @@
 
   /* ---------- mapa ---------- */
   var map = null, clusterLayer = null, ringLayer = null, tiles = null, meMarker = null, mapFitKey = '';
+  var OSM_ATT = '&copy; přispěvatelé <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
   var TILE = {
-    light: { url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', sub: 'abcd', att: '&copy; přispěvatelé <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>' },
-    dark: { url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', sub: 'abcd', att: '&copy; přispěvatelé <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>' },
-    osm: { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', sub: 'abc', att: '&copy; přispěvatelé <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }
+    light: { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', sub: 'abc', att: OSM_ATT },
+    dark: { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', sub: 'abc', att: OSM_ATT }
   };
+
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* bez ukládání */ } }
   function themeNow() { return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'; }
   function applyTiles() {
     if (!map) return;
     var st = state.mapStyle || 'auto';
-    var key = st === 'auto' ? themeNow() : st;
+    var key = st === 'auto' ? themeNow() : (st === 'dark' ? 'dark' : 'light');
     var t = TILE[key];
     if (tiles) map.removeLayer(tiles);
     tiles = L.tileLayer(t.url, { subdomains: t.sub, maxZoom: 19, attribution: t.att, detectRetina: false }).addTo(map);
     tiles.bringToBack();
-    /* když se podkladové dlaždice nenačtou (blokování, výpadek), přepne se samo na OpenStreetMap */
-    var okN = 0, errN = 0, cur = tiles;
-    cur.on('tileload', function () { okN++; });
-    cur.on('tileerror', function () {
-      errN++;
-      if (cur === tiles && key !== 'osm' && okN === 0 && errN >= 4) {
-        state.mapStyle = 'osm'; lsSet('radar-mapstyle', 'osm'); applyTiles();
-      }
-    });
+    map.getContainer().classList.toggle('tiles-dark', key === 'dark');
     Array.prototype.forEach.call(document.querySelectorAll('#mapStyle button'), function (b) { b.classList.toggle('on', b.getAttribute('data-style') === st); });
   }
   function popupHtml(p, ev) {
@@ -414,7 +414,7 @@
       var evs = filteredEvents(); renderEvents(evs); count = evs.length; total = state.data.events.length;
       text = 'Zobrazeno ' + count + ' z ' + total + ' událostí';
     } else if (v === 'board') {
-      var n = renderBoard(filteredEvents()); count = n; total = state.data.events.filter(function (e) { return e.type !== 'zruseno'; }).length;
+      var n = renderBoard(filteredEvents()); count = n; total = state.data.events.filter(function (e) { return e.type !== 'zruseno' && !distribOf(e); }).length;
       text = 'Leadů: ' + n + ' z ' + total;
     } else if (v === 'map') {
       var pl = filteredPremises(); count = renderMap(pl); total = state.data.premises.length;
