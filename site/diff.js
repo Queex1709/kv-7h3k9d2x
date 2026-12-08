@@ -10,7 +10,7 @@
     vecerka: 'Večerka / minimarket', potraviny: 'Potraviny', delikatesy: 'Delikatesy',
     ovoce: 'Ovoce a zelenina', pecivo: 'Pečivo', napoje: 'Nápoje',
     tabak: 'Tabák', suvenyry: 'Suvenýry', smenarna: 'Směnárna',
-    obchod: 'Ostatní obchod', stravovani: 'Stravování', sluzby: 'Služby', ostatni: 'Ostatní'
+    vietnamska: 'Vietnamská prodejna', obchod: 'Ostatní obchod', stravovani: 'Stravování', sluzby: 'Služby', kancelar: 'Kancelář / bez prodeje', ostatni: 'Ostatní'
   };
 
   function stripDia(s) { return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, ''); }

@@ -42,7 +42,10 @@
     if (x.obor) return x.obor.length > 90 ? x.obor.slice(0, 88) + '…' : x.obor;
     return '';
   }
-  function catName(x) { return CATS[x.cat] || 'Ostatní'; }
+  /* kategorie: AI určení (jen s jistotou vysoká/střední) má přednost před pravidly */
+  function effCat(x) { var a = state.aity && state.aity[x.id]; return (a && a.j !== 'n' && CATS[a.k] && !(a.k === 'ostatni' && x.cat !== 'ostatni')) ? a.k : x.cat; }
+  function catName(x) { return CATS[effCat(x)] || 'Ostatní'; }
+  function catHtml(x) { var a = state.aity && state.aity[x.id]; var ai = a && a.j !== 'n' && effCat(x) === a.k; return esc(catName(x)) + (ai ? ' <span class="aitag" title="Kategorie určila AI (' + (a.j === 'v' ? 'jistě' : 'spíše') + ')">AI</span>' : ''); }
   function todayIso() { return isoDate(new Date()); }
   function addDays(iso, n) { var d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return isoDate(d); }
 
@@ -115,14 +118,18 @@
       return r.json();
     }).then(function (data) {
       return fetch('data/ai-verify.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : {}; })
-        .catch(function () { return {}; }).then(function (aiv) { state.aiv = aiv || {}; return data; });
+        .catch(function () { return {}; }).then(function (aiv) { state.aiv = aiv || {}; return data; })
+        .then(function (d) {
+          return fetch('data/ai-types.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : {}; })
+            .catch(function () { return {}; }).then(function (t) { state.aity = t || {}; return d; });
+        });
     });
   }
 
   /* ---------- filtry ---------- */
   function pass(x, withType) {
     if (state.district !== 'all' && x.dist !== state.district) return false;
-    if (state.cat !== 'all' && x.cat !== state.cat) return false;
+    if (state.cat !== 'all' && effCat(x) !== state.cat) return false;
     if (state.dist !== 'all' && (state.dist === 'yes') !== distribOf(x)) return false;
     if (withType && state.type !== 'all' && x.type !== state.type) return false;
     var q = D.norm(state.q);
@@ -240,7 +247,7 @@
         '<div role="cell" style="min-width:0"><div class="b">' + esc(e.name) + '</div><div class="sub num-t">IČO ' + esc(e.ico || '—') + (icpOf(e.id) ? ' · IČP ' + esc(icpOf(e.id)) : '') + '</div>' +
           (e.type === 'najemce' && e.prevName ? '<div class="prev">Dříve: ' + esc(e.prevName) + (e.prevIco ? ' (IČO ' + esc(e.prevIco) + ')' : '') + '</div>' : '') + '</div>' +
         '<div role="cell" style="min-width:0"><div style="font-weight:500">' + esc(e.street) + '</div><div class="sub">' + esc((e.psc || '') + ' ' + distName(e.dist)) + '</div>' + mapLink(e) + '</div>' +
-        '<div role="cell" style="min-width:0"><div class="b">' + catName(e) + '</div><div class="sub">' + esc(naceText(e)) + '</div>' + aiBadge(e) + '</div>' +
+        '<div role="cell" style="min-width:0"><div class="b">' + catHtml(e) + '</div><div class="sub">' + esc(naceText(e)) + '</div>' + aiBadge(e) + '</div>' +
         '<div role="cell">' + distBadge(e) + '</div>' +
         '<div role="cell">' + (e.type === 'zruseno' ? '<span class="sub">—</span>' :
           '<button type="button" class="cycle" data-act="cycle" data-val="' + esc(e.id) + '" aria-label="Stav oslovení: ' + STATUS[statusOf(e)].label + '. Změnit na ' + STATUS[NEXT[statusOf(e)]].label + '">' + statusPill(e) + '</button>') + '</div>' +
@@ -258,7 +265,7 @@
           '<div class="b">' + esc(e.name) + '</div><div class="sub num-t">IČO ' + esc(e.ico || '—') + '</div>' +
           '<div style="margin-top:2px;font-size:13px">' + esc(e.street) + ', ' + esc(distName(e.dist)) + '</div>' +
           (e.type === 'najemce' && e.prevName ? '<div class="prev">Dříve: ' + esc(e.prevName) + '</div>' : '') +
-          '<div class="sub">' + catName(e) + ' · ' + fmtDate(e.d) + '</div>' + aiBadge(e) + mapLink(e) +
+          '<div class="sub">' + catHtml(e) + ' · ' + fmtDate(e.d) + '</div>' + aiBadge(e) + mapLink(e) +
           '<button type="button" class="kmove" data-act="cycle" data-val="' + esc(e.id) + '">' + (s === 'uzavreno' ? 'Vrátit na Nový lead' : 'Posunout na: ' + STATUS[NEXT[s]].label) + '</button></div>';
       }).join('') : '<div class="colempty">Zatím nic. Karty sem můžete přetáhnout myší.</div>';
       return '<div class="col" data-drop="' + s + '"><div class="colhd" style="border-top-color:' + STATUS[s].bar + '"><b>' + STATUS[s].label + '</b><span class="cnt">' + items.length + '</span></div><div class="colbody">' + body + '</div></div>';
@@ -274,7 +281,7 @@
         '<div role="cell" style="min-width:0"><div class="b">' + esc(p.name) + '</div><div class="sub num-t">IČO ' + esc(p.ico || '—') + (icpOf(p.id) ? ' · IČP ' + esc(icpOf(p.id)) : '') + '</div>' +
           (ev ? '<div style="margin-top:2px">' + typeBadge(ev, true) + '</div>' : '') + '</div>' +
         '<div role="cell" style="min-width:0"><div style="font-weight:500">' + esc(p.street) + '</div><div class="sub">' + esc(p.psc || '') + '</div>' + mapLink(p) + '</div>' +
-        '<div role="cell" style="min-width:0"><div class="b">' + catName(p) + '</div><div class="sub">' + esc(naceText(p)) + '</div></div>' +
+        '<div role="cell" style="min-width:0"><div class="b">' + catHtml(p) + '</div><div class="sub">' + esc(naceText(p)) + '</div></div>' +
         '<div role="cell">' + distBadge(p) + '</div>' +
         '<div role="cell">' + esc(distName(p.dist)) + '</div></div>';
     }).join('');
@@ -308,7 +315,7 @@
   function popupHtml(p, ev) {
     var gm = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.street + ', ' + (p.psc || '') + ' Praha');
     return '<div class="pop"><div class="nm">' + esc(p.name) + '</div><div class="sub num-t">IČO ' + esc(p.ico || '—') + (icpOf(p.id) ? ' · IČP ' + esc(icpOf(p.id)) : '') + '</div>' +
-      '<div class="ad">' + esc(p.street) + ', ' + esc(distName(p.dist)) + '</div><div class="sub">' + esc(catName(p)) + (naceText(p) ? ' · ' + esc(naceText(p)) : '') + '</div>' +
+      '<div class="ad">' + esc(p.street) + ', ' + esc(distName(p.dist)) + '</div><div class="sub">' + catHtml(p) + (naceText(p) ? ' · ' + esc(naceText(p)) : '') + '</div>' +
       '<div class="irow" style="margin-top:8px">' + distBadge(p, true) + (ev ? typeBadge(ev, true) : '') + '</div>' +
       (ev && ev.type === 'najemce' && ev.prevName ? '<div class="prev">Dříve: ' + esc(ev.prevName) + '</div>' : '') +
       '<div class="acts"><a href="' + mapUrl(p) + '" target="_blank" rel="noopener noreferrer">Mapy.cz</a><a class="g" href="' + gm + '" target="_blank" rel="noopener noreferrer">Google Mapy</a></div></div>';
