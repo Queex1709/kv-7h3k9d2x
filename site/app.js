@@ -211,6 +211,40 @@
     $('nPos').textContent = prs.length ? fmtNum(prs.length) : '';
   }
 
+  /* grafy: týdenní přibývání provozoven a obory za 30 dní (SVG bez knihoven) */
+  function renderCharts() {
+    var el = $('charts'); if (!el) return;
+    var evs = inDistrict(state.data.events).filter(function (e) { return e.type !== 'zruseno'; });
+    var today = todayIso(), W = 8, weeks = [], max = 1, i;
+    for (i = W - 1; i >= 0; i--) {
+      var to = addDays(today, -7 * i), from = addDays(to, -6);
+      var n = evs.filter(function (e) { return e.d >= from && e.d <= to && e.type === 'nova'; }).length;
+      var c = evs.filter(function (e) { return e.d >= from && e.d <= to && e.type === 'najemce'; }).length;
+      weeks.push({ from: from, to: to, n: n, c: c }); if (n + c > max) max = n + c;
+    }
+    function sd(d) { return parseInt(d.slice(8), 10) + '.' + parseInt(d.slice(5, 7), 10) + '.'; }
+    var bw = 38, gap = 22, h = 105, pad = 24, svgW = W * (bw + gap) + gap, bars = '';
+    weeks.forEach(function (w, k) {
+      var x = gap + k * (bw + gap), hn = Math.round(w.n / max * h), hc = Math.round(w.c / max * h), tot = w.n + w.c;
+      bars += '<g><title>' + sd(w.from) + ' – ' + sd(w.to) + ': ' + w.n + ' nových, ' + w.c + ' změn nájemce</title>' +
+        '<rect x="' + x + '" y="' + (pad + h - hn - hc) + '" width="' + bw + '" height="' + Math.max(hc, 0) + '" rx="4" fill="#F0A63C"/>' +
+        '<rect x="' + x + '" y="' + (pad + h - hn) + '" width="' + bw + '" height="' + Math.max(hn, tot ? 0 : 2) + '" rx="4" fill="var(--accent)"' + (tot ? '' : ' opacity=".25"') + '/>' +
+        (tot ? '<text x="' + (x + bw / 2) + '" y="' + (pad + h - hn - hc - 6) + '" text-anchor="middle" class="cv">' + tot + '</text>' : '') +
+        '<text x="' + (x + bw / 2) + '" y="' + (pad + h + 18) + '" text-anchor="middle" class="cl">' + sd(w.from) + '</text></g>';
+    });
+    var since = addDays(today, -30), cnt = {};
+    evs.filter(function (e) { return e.d >= since && !distribOf(e); }).forEach(function (e) { var k = effCat(e); if (k !== 'ostatni') cnt[k] = (cnt[k] || 0) + 1; else cnt.ostatni = (cnt.ostatni || 0) + 1; });
+    var rows = Object.keys(cnt).map(function (k) { return [k, cnt[k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 6), rm = rows.length ? rows[0][1] : 1;
+    var cat = rows.length ? rows.map(function (r) {
+      return '<div class="hb"><span class="hl">' + esc(CATS[r[0]]) + '</span><span class="ht"><i style="width:' + Math.max(4, Math.round(r[1] / rm * 100)) + '%"></i></span><b>' + r[1] + '</b></div>';
+    }).join('') : '<div class="sub">Zatím žádné leady.</div>';
+    var total = weeks.reduce(function (a, w) { return a + w.n + w.c; }, 0);
+    el.innerHTML =
+      '<div class="card chart"><div class="h"><div>Přibývání provozoven po týdnech <span class="sub" style="font-weight:500">· <span style="color:var(--accent)">■</span> nové <span style="color:#F0A63C">■</span> změna nájemce</span></div></div>' +
+      '<svg class="wk" viewBox="0 0 ' + svgW + ' ' + (pad + h + 30) + '" role="img" aria-label="Počet nových provozoven a změn nájemců za posledních ' + W + ' týdnů">' + bars + '</svg>' +
+      '<div class="sub">Za ' + W + ' týdnů celkem ' + total + '. Historie se plní od spuštění sledování.</div></div>' +
+      '<div class="card chart"><div class="h"><div>Nové leady bez distribuce podle oboru <span class="sub" style="font-weight:500">· 30 dní</span></div></div><div class="hbars">' + cat + '</div></div>';
+  }
   function renderCards() {
     var weekStart = addDays(todayIso(), -6);
     var evs = inDistrict(state.data.events), prs = inDistrict(state.data.premises);
@@ -429,6 +463,7 @@
     renderChrome();
     renderFilters();
     renderCards();
+    renderCharts();
     var v = state.view, count = 0, total = 0, text = '';
     ['events', 'board', 'map', 'pos', 'ai'].forEach(function (k) { $('view-' + k).hidden = k !== v; });
     $('typeWrap').hidden = (v === 'map' || v === 'pos');

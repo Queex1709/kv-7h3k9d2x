@@ -59,6 +59,13 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: node scripts/ai-classify.js
 
+      - name: Notifikace do mobilu (ntfy)
+        if: ${{ vars.SYNC != 'off' && github.event_name != 'push' }}
+        continue-on-error: true
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: node scripts/notify.js
+
       - name: Uložit nová data do repozitáře
         if: ${{ vars.SYNC != 'off' && github.event_name != 'push' }}
         run: |

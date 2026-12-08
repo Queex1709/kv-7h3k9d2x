@@ -137,5 +137,5 @@ async function notify(created) {
   const c = { nova: 0, najemce: 0, zruseno: 0 };
   out.created.forEach((e) => { c[e.type]++; });
   console.log(baseline ? 'První běh: uloženo jako výchozí stav, bez událostí.' : 'Nové: ' + c.nova + ', změna nájemce: ' + c.najemce + ', zrušeno: ' + c.zruseno + '.');
-  if (!baseline) await notify(out.created);
+  /* oznámení se posílají až po AI třídění (scripts/notify.js), aby neobsahovala kanceláře */
 })().catch((e) => { console.error('CHYBA: ' + e.message); process.exit(1); });
