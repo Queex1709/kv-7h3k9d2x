@@ -1,8 +1,13 @@
 'use strict';
-/* Zkouška AI ověření: 2 události do dočasného souboru, nic se neukládá do dat. */
-const { execFileSync } = require('child_process');
-const fs = require('fs'), path = require('path');
-const out = path.join(__dirname, '..', 'site', 'data', 'ai-verify.json');
-console.log('KEY set: ' + !!process.env.GEMINI_API_KEY);
-try { execFileSync('node', [path.join(__dirname, 'ai-verify.js')], { stdio: 'inherit', env: Object.assign({}, process.env, { AI_MAX: '3', AI_GAP_MS: '2000' }) }); } catch (e) { console.log('chyba ' + e.message); }
-if (fs.existsSync(out)) console.log('VÝSTUP ' + fs.readFileSync(out, 'utf8').slice(0, 1500));
+const K = process.env.GEMINI_API_KEY;
+async function t(model, tools) {
+  const body = { contents: [{ role: 'user', parts: [{ text: 'Odpověz jedním slovem: kolik je 2+2?' }] }] };
+  if (tools) body.tools = [{ google_search: {} }];
+  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': K }, body: JSON.stringify(body) });
+  console.log('T ' + model + (tools ? ' +search' : '') + ' -> ' + r.status + ' ' + (await r.text()).replace(/\s+/g, ' ').slice(0, 450));
+}
+(async () => {
+  const l = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=100', { headers: { 'x-goog-api-key': K } });
+  const j = await l.json(); console.log('T modely ' + l.status + ': ' + ((j.models || []).map((m) => m.name.replace('models/', '')).filter((n) => /flash|pro/.test(n)).join(', ')).slice(0, 900));
+  for (const m of ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.5-flash-lite']) { await t(m, false); await t(m, true); }
+})();
