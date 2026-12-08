@@ -9,9 +9,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="vendor/leaflet.css?v=10">
-<link rel="stylesheet" href="vendor/MarkerCluster.css?v=10">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="vendor/leaflet.css?v=11">
+<link rel="stylesheet" href="vendor/MarkerCluster.css?v=11">
+<link rel="stylesheet" href="style.css?v=11">
 <script>
 /* motiv se nastaví hned, aby při načtení neblikal */
 (function () {
@@ -42,7 +42,7 @@
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
       </button>
       <button type="button" class="hbtn" id="dataBtn">Data a import</button>
-      <button type="button" class="hbtn" id="installBtn" hidden>Nainstalovat</button>
+      <button type="button" class="hbtn" id="installBtn">Nainstalovat</button>
     </div>
   </div>
 </header>
@@ -119,6 +119,7 @@
 
     <div class="meta">
       <b id="resultText"></b>
+      <button type="button" class="btn sec" id="exportNewBtn" title="Jen nové provozovny a změny nájemců za posledních 7 dní bez naší distribuce">Nové leady (7 dní)</button>
       <button type="button" class="btn dl" id="exportBtn">
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></svg>
         <span>Export do Excelu</span>
@@ -239,6 +240,13 @@
   <p class="foot" id="foot"></p>
 </main>
 
+<dialog id="instDlg" style="max-width:420px;border-radius:16px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:22px">
+  <h3 style="margin:0 0 10px">Instalace aplikace</h3>
+  <p style="margin:0 0 8px"><b>PC (Chrome, Edge):</b> vpravo v adresním řádku klikněte na ikonu instalace (monitor se šipkou) nebo v menu ⋮ zvolte „Nainstalovat Radar provozoven“.</p>
+  <p style="margin:0 0 8px"><b>Android (Chrome):</b> menu ⋮ → „Přidat na plochu“ / „Nainstalovat aplikaci“.</p>
+  <p style="margin:0 0 14px"><b>iPhone (Safari):</b> tlačítko Sdílet → „Přidat na plochu“.</p>
+  <form method="dialog"><button class="btn" value="x">Zavřít</button></form>
+</dialog>
 <dialog id="dlg" aria-labelledby="dlgTitle">
   <div class="dlg-h">
     <h2 id="dlgTitle">Data a import</h2>
@@ -271,11 +279,11 @@
   </div>
 </dialog>
 
-<script src="vendor/leaflet.js?v=10"></script>
-<script src="vendor/leaflet.markercluster.js?v=10"></script>
-<script src="vendor/xlsx.full.min.js?v=10"></script>
-<script src="diff.js?v=10"></script>
-<script src="app.js?v=10"></script>
-<script src="ai.js?v=10"></script>
+<script src="vendor/leaflet.js?v=11"></script>
+<script src="vendor/leaflet.markercluster.js?v=11"></script>
+<script src="vendor/xlsx.full.min.js?v=11"></script>
+<script src="diff.js?v=11"></script>
+<script src="app.js?v=11"></script>
+<script src="ai.js?v=11"></script>
 </body>
 </html>

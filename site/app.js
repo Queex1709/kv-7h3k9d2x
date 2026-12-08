@@ -409,7 +409,7 @@
     var v = state.view, count = 0, total = 0, text = '';
     ['events', 'board', 'map', 'pos', 'ai'].forEach(function (k) { $('view-' + k).hidden = k !== v; });
     $('typeWrap').hidden = (v === 'map' || v === 'pos');
-    $('exportBtn').hidden = (v === 'ai');
+    $('exportBtn').hidden = (v === 'ai'); $('exportNewBtn').hidden = (v === 'ai');
     document.body.className = 'v-' + v;
     if (lastView !== v) {
       lastView = v;
@@ -440,6 +440,23 @@
   }
 
   /* ---------- export ---------- */
+  function exportNew() {
+    var since = addDays(todayIso(), -7);
+    var evs = state.data.events.filter(function (e) { return e.type !== 'zruseno' && e.d >= since && !distribOf(e); })
+      .sort(function (a, b) { return a.d < b.d ? 1 : (a.d > b.d ? -1 : 0); });
+    if (!evs.length) { alert('Za posledních 7 dní nejsou žádné nové leady bez distribuce.'); return; }
+    var rows = [['Datum', 'Typ', 'Subjekt', 'IČO', 'Adresa', 'PSČ', 'Městská část', 'Kategorie', 'AI ověření', 'Stav oslovení', 'Dříve (název)', 'Mapy.cz']]
+      .concat(evs.map(function (e) {
+        var a = state.aiv && state.aiv[e.id];
+        return [fmtDate(e.d), TYPE[e.type].label, e.name, e.ico || '', e.street, e.psc || '', distName(e.dist), catName(e),
+          a ? (a.g ? (a.v === 'ano' ? 'potvrzeno' : (a.v === 'ne' ? 'nesedí' : 'nejasné')) : 'odhad: ' + (a.t || '')) + (a.n ? ' – ' + a.n : '') : '',
+          STATUS[statusOf(e)].label, e.prevName || '', mapUrl(e)];
+      }));
+    var ws = XLSX.utils.aoa_to_sheet(rows);
+    ws['!cols'] = [{ wch: 12 }, { wch: 18 }, { wch: 34 }, { wch: 11 }, { wch: 26 }, { wch: 8 }, { wch: 12 }, { wch: 22 }, { wch: 40 }, { wch: 13 }, { wch: 28 }, { wch: 40 }];
+    var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Nové leady');
+    XLSX.writeFile(wb, 'radar-nove-leady-' + todayIso() + '.xlsx');
+  }
   function exportXlsx() {
     var evs = filteredEvents(), pos = filteredPremises();
     var wb = XLSX.utils.book_new();
@@ -569,6 +586,7 @@
   }
   document.addEventListener('click', function (e) {
     var el = e.target.closest ? e.target.closest('[data-act]') : null;
+    if (e.target.closest && e.target.closest('#exportNewBtn')) { try { exportNew(); } catch (x) { alert('Export se nepodařil: ' + x.message); } return; }
     if (e.target.closest && e.target.closest('#exportBtn')) { try { exportXlsx(); } catch (x) { alert('Export se nepodařil: ' + x.message); } return; }
     if (!el) return;
     var act = el.getAttribute('data-act'), val = el.getAttribute('data-val');
@@ -631,10 +649,11 @@
   $('resetDist').addEventListener('click', resetDist);
 
   var installEvt = null;
-  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; $('installBtn').hidden = false; });
+  var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone;
+  if (standalone) $('installBtn').hidden = true;
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; });
   $('installBtn').addEventListener('click', function () {
-    if (!installEvt) return;
-    installEvt.prompt(); installEvt = null; $('installBtn').hidden = true;
+    if (installEvt) { installEvt.prompt(); installEvt = null; } else $('instDlg').showModal();
   });
   window.addEventListener('appinstalled', function () { $('installBtn').hidden = true; });
 
