@@ -66,6 +66,7 @@ jobs:
           git config user.email "radar-bot@users.noreply.github.com"
           git add site/data state
           git diff --cached --quiet || git commit -m "Aktualizace dat $(date -u +%F)"
+          git pull --rebase origin main
           git push
 
       - uses: actions/configure-pages@v5
