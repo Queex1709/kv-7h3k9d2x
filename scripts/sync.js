@@ -107,6 +107,12 @@ async function notify(created) {
   const out = D.applyDiff(prev, cur, today());
 
   if (process.env.GEOCODE !== '0') {
+    /* souřadnice z RUIAN podle kódu adresního místa (všechna místa), událostem se zkopírují */
+    try {
+      await require('./geo.js').ruian(Object.keys(out.state.premises).map((k) => out.state.premises[k]));
+      out.created.forEach((e) => { const p = out.state.premises[e.id]; if (p && typeof p.lat === 'number') { e.lat = p.lat; e.lon = p.lon; } });
+      out.state.events.forEach((e) => { if (e.lat === undefined) { const p = out.state.premises[e.id]; if (p && typeof p.lat === 'number') { e.lat = p.lat; e.lon = p.lon; } } });
+    } catch (e) { console.log('RUIAN selhalo: ' + e.message); }
     const cache = fs.existsSync(CACHE) ? JSON.parse(fs.readFileSync(CACHE, 'utf8')) : {};
     for (const e of out.created) {
       if (e.type === 'zruseno' || e.lat !== undefined) continue;

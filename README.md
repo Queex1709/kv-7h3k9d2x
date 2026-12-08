@@ -59,6 +59,14 @@ Další možnosti:
 
 Souřadnice nových míst se dohledávají přes Nominatim (max. 1 dotaz za sekundu) a ukládají do `state/geocache.json`. Městská část se určuje z textu „Praha 1/2“ nebo z PSČ. Stav automatu je v `state/ares.json`.
 
+### Jak automat hledá co nejúčinněji
+
+- **Nové firmy podle data vzniku, ne podle sídla.** Z ROS se každý den vezmou subjekty vzniklé za posledních 90 dní. Čím je firma mladší, tím častěji se kontroluje v ARES (do 14 dní každé 2 dny, do 45 dní každých 5 dní, potom po 10 dnech), protože provozovna se v rejstříku objeví se zpožděním.
+- **Pomalý průchod sídel v P1/P2 podle oboru.** Nejdřív se procházejí firmy s hlavním oborem obchod, stravování a služby (CZ-NACE 47, 56, 96, 55, 82, 79), potom ostatní. Spolky, SVJ a podobné právní formy bez živnostenských provozoven se přeskakují (`FORMS`).
+- **Zpomalení při odmítnutí.** ARES občas odpoví 403 při příliš rychlém sledu dotazů. Automat pak počká, zpomalí (výchozí rychlost 6 dotazů za sekundu, `ARES_RPS`) a znovu to zkusí.
+- **Souřadnice z RUIAN** podle kódu adresního místa, který ARES u provozovny vrací. Mapa tak ukazuje všechna místa, ne jen ta nová.
+- Provozovny se kontrolují v každém běhu jen u firem, které na řadě jsou. Průběh je v `state/ares.json`.
+
 ## 5. Jak se pozná změna nájemce
 
 Místo se pozná podle normalizované adresy (bez diakritiky, „nám.“ = „náměstí“, popisné a orientační číslo sjednocené). Pak:
@@ -90,7 +98,16 @@ tests/diff.test.js    testy porovnání
 
 Po úpravě souborů v `site/` zvyšte číslo verze v `site/sw.js` (`CACHE = 'radar-v2'`), jinak si zařízení mohou ještě chvíli držet starou verzi.
 
-## 7. Poznámky
+## 7. Záložka AI
+
+Záložka **AI** umí chatovat nad daty, která právě vidíte (podle filtrů): shrnout nové nálezy, vybrat top leady, navrhnout trasy pro OZ nebo napsat oslovení. Zdroj odpovědí si přepnete:
+
+- **Ollama (lokální):** model běží na vašem počítači. Povolte stránku v Ollamě: `setx OLLAMA_ORIGINS "https://queex1709.github.io"` (Windows) a Ollamu restartujte. Na mobilu `localhost` nefunguje.
+- **Google AI Studio (Gemini):** vložte API klíč z https://aistudio.google.com/apikey. Klíč zůstává jen v prohlížeči (IndexedDB) a posílá se jen Googlu. U klíče doporučuju v Google Cloud omezit použití na adresu webu.
+
+AI dostane souhrn čísel a až 60 nejnovějších událostí jako text. Odpovědi je třeba kontrolovat.
+
+## 8. Poznámky
 
 - Plánované úlohy GitHub Actions se mohou zpozdit. Pokud vím, ve veřejném repozitáři se po 60 dnech bez aktivity vypínají. Případně je znovu zapněte v záložce Actions.
 - Verze akcí ve workflow (`checkout@v4`, `setup-node@v4`, `configure-pages@v5`, `upload-pages-artifact@v3`, `deploy-pages@v4`) jsou podle stavu, který znám. Pokud GitHub nějakou odmítne, zvyšte číslo verze.

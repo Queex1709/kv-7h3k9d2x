@@ -12,7 +12,7 @@
    Co zůstává mimo dosah: stará firma se sídlem mimo Prahu 1/2, která si otevře první provozovnu v P1/P2
    (není nová a není v seznamu známých). To veřejná data nedovolí zjistit.
 
-   Nastavení (prostředí): ROS_URL, ROS_FILE, ARES_BASE, MAX_CALLS (60000), MAX_MINUTES (300), CONCURRENCY (4),
+   Nastavení (prostředí): ROS_URL, ROS_FILE, ARES_BASE, MAX_CALLS (60000), MAX_MINUTES (300), CONCURRENCY (4), ARES_RPS (6),
    WATCH_DAYS (90), CRAWL_SEAT (regulární výraz, výchozí "Praha ?[12]($|[^0-9])"), SCAN_ICO (seznam IČO čárkou – jen na zkoušku). */
 const fs = require('fs');
 const os = require('os');
@@ -40,8 +40,8 @@ function walk(node, fn) {
   }
 }
 function addressText(a) {
-  if (!a) return { text: '', part: '' };
-  if (typeof a === 'string') return { text: a, part: '' };
+  if (!a) return { text: '', part: '', am: '' };
+  if (typeof a === 'string') return { text: a, part: '', am: '' };
   let text = a.textovaAdresa || '';
   const part = [a.nazevMestskeCastiObvodu, a.nazevCastiObce, a.nazevObce].filter(Boolean).join(' ');
   if (!text) {
@@ -50,7 +50,7 @@ function addressText(a) {
     const no = cd ? cd + (co ? '/' + co : '') : co;
     text = [street + (no ? ' ' + no : ''), a.nazevObce, [a.psc, a.nazevObce].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   }
-  return { text: text, part: part };
+  return { text: text, part: part, am: a.kodAdresnihoMista ? String(a.kodAdresnihoMista) : '' };
 }
 /* vrací { rows, found } – found = kolik provozoven odpověď obsahovala (včetně neaktivních).
    Skutečný tvar odpovědi: zaznamy[].zivnosti[].provozovny[] (provozovna má sidloProvozovny, platnostOd, popř. platnostDo,
@@ -75,7 +75,7 @@ function extractRows(json, ico, today) {
     byIcp[key] = {
       'IČP': p.icp !== undefined && p.icp !== null ? String(p.icp) : '',
       'IČO': ico, 'Název': p.nazev || name, 'Adresa': a.text, 'Městská část': a.part,
-      'Obor': obory.join('; '), 'Od': p.platnostOd ? String(p.platnostOd).slice(0, 10) : ''
+      'Obor': obory.join('; '), 'Od': p.platnostOd ? String(p.platnostOd).slice(0, 10) : '', 'AM': a.am
     };
     order.push(key);
   }));
@@ -85,25 +85,47 @@ function rowsToPrem(rows) {
   if (!rows.length) return [];
   const map = { id: 'IČP', ico: 'IČO', name: 'Název', address: 'Adresa', district: 'Městská část', cat: 'Obor' };
   const res = D.rowsToPremises(rows, map);
-  const byId = {};
-  rows.forEach((r) => { byId[r['IČP'] || (r['IČO'] + '@' + D.addrKey(r['Adresa']))] = r['Od']; });
-  res.premises.forEach((p) => { p.since = byId[p.id] || ''; });
+  const extra = {};
+  rows.forEach((r) => { extra[r['IČP'] || (r['IČO'] + '@' + D.addrKey(r['Adresa']))] = r; });
+  res.premises.forEach((p) => {
+    const r = extra[p.id] || {};
+    p.since = r['Od'] || '';
+    if (r['AM']) p.am = r['AM'];
+    const o = String(r['Obor'] || '').replace(/\s+/g, ' ').trim();
+    if (o) p.obor = o.length > 300 ? o.slice(0, 298) + '…' : o;
+  });
   return res.premises;
 }
 
 /* ---------- klient ARES ---------- */
-const stats = { calls: 0, notFound: 0, errors: 0, empty: 0, codes: {} };
+const stats = { calls: 0, notFound: 0, errors: 0, empty: 0, throttled: 0, codes: {} };
+/* společný omezovač rychlosti: ARES občas odpoví 403 při příliš rychlém sledu dotazů, proto se při 403 zpomalí a chvíli počká */
+const BASE_GAP = 1000 / num(process.env.ARES_RPS, 6);
+const rate = { gap: BASE_GAP, slot: 0, pausedUntil: 0, ok: 0, sample: '' };
+async function throttle() {
+  const now = Date.now();
+  const start = Math.max(now, rate.slot, rate.pausedUntil);
+  rate.slot = start + rate.gap;
+  if (start > now) await sleep(start - now);
+}
 async function fetchIco(ico) {
   for (let attempt = 0; attempt < 4; attempt++) {
+    await throttle();
     stats.calls++;
     try {
       const r = await fetch(ARES + '/' + ico, { headers: { Accept: 'application/json', 'User-Agent': 'radar-provozoven' } });
-      if (r.status === 404) { stats.notFound++; return { missing: true }; }
-      if (r.status !== 200 && r.status !== 404) stats.codes[r.status] = (stats.codes[r.status] || 0) + 1;
-      if (r.status === 429 || r.status >= 500) { await sleep(2000 * Math.pow(2, attempt)); continue; }
-      if (!r.ok) { stats.errors++; return { error: 'HTTP ' + r.status }; }
+      if (r.status === 404) { stats.notFound++; rate.ok++; return { missing: true }; }
+      if (r.status === 403 || r.status === 429 || r.status >= 500) {
+        stats.codes[r.status] = (stats.codes[r.status] || 0) + 1; stats.throttled++;
+        if (!rate.sample) { rate.sample = r.status + ' ' + (await r.text().catch(() => '')).slice(0, 200); console.log('Ukázka odmítnutí ARES: ' + rate.sample); }
+        rate.pausedUntil = Date.now() + 15000 * (attempt + 1);
+        rate.gap = Math.min(rate.gap * 1.4, 1000);
+        continue;
+      }
+      if (!r.ok) { stats.codes[r.status] = (stats.codes[r.status] || 0) + 1; stats.errors++; return { error: 'HTTP ' + r.status }; }
+      if (++rate.ok % 300 === 0) rate.gap = Math.max(BASE_GAP, rate.gap * 0.85);
       return { json: await r.json() };
-    } catch (e) { stats.codes[e.cause && e.cause.code || e.name] = (stats.codes[e.cause && e.cause.code || e.name] || 0) + 1; await sleep(1500 * (attempt + 1)); }
+    } catch (e) { stats.codes[(e.cause && e.cause.code) || e.name] = (stats.codes[(e.cause && e.cause.code) || e.name] || 0) + 1; await sleep(1500 * (attempt + 1)); }
   }
   stats.errors++;
   return { error: 'neodpovídá' };
@@ -140,7 +162,9 @@ async function readRos(today) {
   const src = await openRos();
   const rl = readline.createInterface({ input: src.stream, crlfDelay: Infinity });
   let delim = ';', idx = null, header = null;
-  const fresh = [], seat = [];
+  const fresh = [], seatHi = [], seatLo = [];
+  const forms = (process.env.FORMS || '101,105,107,111,112,113,117,118,121,141,145,161,205').split(',');
+  const hiRe = new RegExp(process.env.PRIORITY_NACE || '^(47|56|96|55|82|79)');
   let n = 0;
   for await (const line of rl) {
     if (!line) continue;
@@ -154,6 +178,8 @@ async function readRos(today) {
         ico: H.findIndex((h) => h === 'ico'),
         born: find(/vznik|datumvz|dtvz|ddatvzn|zalozen/),
         ended: find(/zanik|datumza|dtza|ddatzan/),
+        forma: H.findIndex((h) => h === 'forma'),
+        nace: H.findIndex((h) => h === 'nace' || h === 'naceprevazujici' || h === 'cznace'),
         seat: H.map((h, i) => (/sidlo|adr|psc|obec|obce|ulice/.test(h) ? i : -1)).filter((i) => i >= 0)
       };
       if (idx.ico < 0 || idx.born < 0) {
@@ -167,14 +193,17 @@ async function readRos(today) {
     if (!ico) continue;
     if (idx.ended >= 0 && f[idx.ended] && /\d/.test(f[idx.ended])) continue; /* zaniklé */
     const born = String(f[idx.born] || '').trim().replace(/^(\d{4})(\d\d)(\d\d)$/, '$1-$2-$3').slice(0, 10).replace(/^(\d{1,2})\.(\d{1,2})\.(\d{4}).*$/, (m, d, mo, y) => y + '-' + ('0' + mo).slice(-2) + '-' + ('0' + d).slice(-2));
-    if (/^\d{4}-\d\d-\d\d$/.test(born) && born >= watchFrom) fresh.push(ico);
-    if (idx.seat.length && seatRe.test(idx.seat.map((i) => f[i]).join(' '))) seat.push(ico);
+    if (idx.forma >= 0 && forms.indexOf(String(f[idx.forma]).trim()) === -1) continue; /* spolky, SVJ apod. nemají živnostenské provozovny */
+    if (/^\d{4}-\d\d-\d\d$/.test(born) && born >= watchFrom) fresh.push({ ico: ico, born: born });
+    if (idx.seat.length && seatRe.test(idx.seat.map((i) => f[i]).join(' '))) {
+      (idx.nace >= 0 && hiRe.test(String(f[idx.nace]).trim()) ? seatHi : seatLo).push(ico);
+    }
   }
   src.done();
-  seat.sort();
-  console.log('ROS: ' + n + ' řádků, nové firmy (od ' + watchFrom + '): ' + fresh.length + ', sídlo P1/P2: ' + seat.length + '.');
+  seatHi.sort(); seatLo.sort();
+  console.log('ROS: ' + n + ' řádků, nové firmy (od ' + watchFrom + '): ' + fresh.length + ', sídlo P1/P2: ' + (seatHi.length + seatLo.length) + ' (z toho obchod, stravování a služby ' + seatHi.length + ').');
   if (!idx.seat.length) console.log('Upozornění: v ROS jsem nenašel sloupce se sídlem, průchod podle sídla se přeskočí.');
-  return { fresh: fresh, seat: seat };
+  return { fresh: fresh, seatHi: seatHi, seatLo: seatLo };
 }
 
 /* ---------- hlavní běh ---------- */
@@ -182,22 +211,28 @@ async function readRos(today) {
 async function run(prev, today) {
   const st = fs.existsSync(STATE_FILE) ? JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')) : { fresh: {}, known: {}, cursor: '' };
   const maxCalls = num(process.env.MAX_CALLS, 60000);
-  const deadline = Date.now() + num(process.env.MAX_MINUTES, 300) * 60000;
+  const deadline = Date.now() + num(process.env.MAX_MINUTES, 280) * 60000;
   const conc = num(process.env.CONCURRENCY, 4);
 
   /* fronta */
-  let fresh = [], seat = [];
-  if (process.env.SCAN_ICO) fresh = process.env.SCAN_ICO.split(',').map(pad8);
-  else { const r = await readRos(today); fresh = r.fresh; seat = r.seat; }
+  let fresh = [], seatHi = [], seatLo = [];
+  if (process.env.SCAN_ICO) fresh = process.env.SCAN_ICO.split(',').map((i) => ({ ico: pad8(i), born: today }));
+  else { const r = await readRos(today); fresh = r.fresh; seatHi = r.seatHi; seatLo = r.seatLo; }
   const queue = []; const queued = {};
   const add = (ico, kind) => { if (!queued[ico]) { queued[ico] = kind; queue.push({ ico: ico, kind: kind }); } };
-  fresh.forEach((i) => { const last = st.fresh[i]; if (!last || last <= addDays(today, -7)) add(i, 'fresh'); });
+  /* nové firmy: čím mladší, tím častěji (do 14 dní každé 2 dny, do 45 dní každých 5 dní, pak po 10 dnech) */
+  fresh.sort((a, b) => (a.born < b.born ? 1 : -1)).forEach((f) => {
+    const age = D.daysBetween(f.born, today), every = age <= 14 ? 2 : (age <= 45 ? 5 : 10);
+    const last = st.fresh[f.ico];
+    if (!last || last <= addDays(today, -every)) add(f.ico, 'fresh');
+  });
   Object.keys(st.known).forEach((i) => { if (st.known[i] <= addDays(today, -3)) add(i, 'known'); });
-  /* pomalý průchod: IČO větší než kurzor; po dojetí na konec začíná znovu */
-  let rest = seat.filter((i) => i > st.cursor);
-  const wrapped = !rest.length && seat.length > 0;
-  if (wrapped) rest = seat;
-  rest.forEach((i) => add(i, 'crawl'));
+  /* pomalý průchod sídel v P1/P2: nejdřív obor (obchod, stravování, služby), pak ostatní; každá skupina má vlastní kurzor */
+  const cur0 = { hi: st.cursorHi || '', lo: st.cursorLo || st.cursor || '' };
+  const restHi = seatHi.filter((i) => i > cur0.hi), restLo = seatLo.filter((i) => i > cur0.lo);
+  const wrapped = !restHi.length && !restLo.length && (seatHi.length + seatLo.length) > 0;
+  (restHi.length || seatHi.length === 0 ? restHi : seatHi).forEach((i) => add(i, 'crawlHi'));
+  (restLo.length || seatLo.length === 0 ? restLo : seatLo).forEach((i) => add(i, 'crawlLo'));
   console.log('Fronta: ' + queue.length + ' IČO (limit ' + maxCalls + ' dotazů).');
 
   /* uzavřené/zachované provozovny */
@@ -205,7 +240,7 @@ async function run(prev, today) {
   Object.keys(prev.premises).forEach((id) => { const p = prev.premises[id]; (prevBy[p.ico] = prevBy[p.ico] || []).push(p); });
   const result = {};            /* ico -> aktuální provozovny (jen pro prohledaná IČO) */
   const origin = {};            /* ico -> kind */
-  let pos = 0, maxCrawl = wrapped ? '' : st.cursor, silent = 0;
+  let pos = 0, maxHi = '', maxLo = '', silent = 0;
   const wantDist = (process.env.DISTRICTS || 'P1,P2').split(',');
 
   async function worker() {
@@ -213,7 +248,8 @@ async function run(prev, today) {
       const job = queue[pos++];
       const r = await fetchIco(job.ico);
       if (r.error) continue;                       /* zkusí se příště */
-      if (job.kind === 'crawl' && job.ico > maxCrawl) maxCrawl = job.ico;
+      if (job.kind === 'crawlHi' && job.ico > maxHi) maxHi = job.ico;
+      if (job.kind === 'crawlLo' && job.ico > maxLo) maxLo = job.ico;
       if (job.kind === 'fresh') st.fresh[job.ico] = today;
       if (r.missing) { result[job.ico] = []; origin[job.ico] = job.kind; continue; }
       const ex = extractRows(r.json, job.ico, today);
@@ -225,7 +261,10 @@ async function run(prev, today) {
   }
   await Promise.all(Array.from({ length: conc }, worker));
   /* kurzor průchodu: nejvyšší hotové IČO; když už ve frontě nic z průchodu nezbylo, začne se příště znovu */
-  st.cursor = queue.slice(pos).some((j) => j.kind === 'crawl') ? maxCrawl : '';
+  const left = queue.slice(pos);
+  st.cursorHi = left.some((j) => j.kind === 'crawlHi') ? (maxHi || cur0.hi) : '';
+  st.cursorLo = left.some((j) => j.kind === 'crawlLo') ? (maxLo || cur0.lo) : '';
+  delete st.cursor;
   /* IČO, která už nemají žádnou provozovnu v P1/P2, ze „známých“ vypadnou po 30 dnech */
   Object.keys(st.known).forEach((i) => { if (st.known[i] < addDays(today, -30) && !(result[i] && result[i].length)) delete st.known[i]; });
   Object.keys(st.fresh).forEach((i) => { if (st.fresh[i] < addDays(today, -120)) delete st.fresh[i]; });
@@ -238,8 +277,11 @@ async function run(prev, today) {
     result[ico].forEach((p) => {
       const isNew = !prev.premises[p.id];
       /* při průchodu starých firem se dávno existující provozovny uloží potichu jako výchozí stav */
-      if (isNew && origin[ico] === 'crawl' && !(p.since && p.since >= recent)) { prev.premises[p.id] = Object.assign({}, p); silent++; }
-      const q = Object.assign({}, p); delete q.since; cur.push(q);
+      if (isNew && /^crawl/.test(origin[ico]) && !(p.since && p.since >= recent)) { prev.premises[p.id] = Object.assign({}, p); silent++; }
+      const q = Object.assign({}, p); delete q.since;
+      const old = prev.premises[p.id];
+      if (old && typeof old.lat === 'number' && (!old.am || !q.am || old.am === q.am)) { q.lat = old.lat; q.lon = old.lon; }
+      cur.push(q);
     });
   });
   Object.keys(prev.premises).forEach((id) => { const p = prev.premises[id]; delete p.since; });
@@ -247,7 +289,7 @@ async function run(prev, today) {
   fs.mkdirSync(path.dirname(STATE_FILE), { recursive: true });
   fs.writeFileSync(STATE_FILE, JSON.stringify(st));
   console.log('ARES: dotazů ' + stats.calls + ', bez záznamu ' + stats.notFound + ', chyb ' + stats.errors + ', odpovědí bez provozoven ' + stats.empty +
-    ', kódy chyb ' + JSON.stringify(stats.codes) + ', prohledáno ' + Object.keys(result).length + ' IČO, tiše přidáno ' + silent + '.');
+    ', zpomaleno kvůli odmítnutí ' + stats.throttled + 'x, kódy ' + JSON.stringify(stats.codes) + ', konečná rychlost ' + (1000 / rate.gap).toFixed(1) + '/s, prohledáno ' + Object.keys(result).length + ' IČO, tiše přidáno ' + silent + '.');
   if (stats.calls > 50 && stats.errors > stats.calls * 0.5) throw new Error('ARES odpovídá chybami u většiny dotazů, zkontrolujte ARES_BASE a dostupnost.');
   return { cur: cur, silent: silent, stats: stats };
 }

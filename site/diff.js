@@ -9,7 +9,8 @@
   var CATS = {
     vecerka: 'Večerka / minimarket', potraviny: 'Potraviny', delikatesy: 'Delikatesy',
     ovoce: 'Ovoce a zelenina', pecivo: 'Pečivo', napoje: 'Nápoje',
-    tabak: 'Tabák', suvenyry: 'Suvenýry', smenarna: 'Směnárna', ostatni: 'Ostatní'
+    tabak: 'Tabák', suvenyry: 'Suvenýry', smenarna: 'Směnárna',
+    obchod: 'Ostatní obchod', stravovani: 'Stravování', sluzby: 'Služby', ostatni: 'Ostatní'
   };
 
   function stripDia(s) { return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, ''); }
@@ -47,6 +48,9 @@
     if (c.indexOf('47.11') === 0 || /vecerk|minimarket|mini market|nonstop|potravin/.test(n)) {
       return /potravin/.test(n) ? 'potraviny' : 'vecerka';
     }
+    if (/koupe zbozi|maloobchod|prodejn|prodej (zbozi|vyrobk|potravin|textil|obuvi)|obchod s |obchodni cinnost|bazar|zastavarn|second hand|e-?shop|telefon|mobil|elektro|knihkup|papirnictv|kvetin|drogerie|optika|lekarn/.test(n)) return 'obchod';
+    if (/hostinsk|restaurac|stravov|kavarn|pizz|bufet|bistro|cukrarn|\bbar\b|\bpub\b|hospod|vinarn|jidelna|rychle obcerstveni|kebab|sushi/.test(n)) return 'stravovani';
+    if (/kadern|kosmet|masaz|holic|pedikur|manikur|nehtov|oprav|cistirn|pradeln|ubytov|taxi|tetovan|fitness|solari|sluzby|poradenstv|realit/.test(n)) return 'sluzby';
     return 'ostatni';
   }
 
@@ -194,6 +198,7 @@
       id: p.id, d: today, type: type, ico: p.ico, name: p.name, street: p.street, psc: p.psc,
       dist: p.dist, cat: p.cat, nace: p.nace, prevName: prev ? prev.name : '', prevIco: prev ? prev.ico : ''
     };
+    if (p.obor) e.obor = p.obor;
     if (p.lat !== undefined) { e.lat = p.lat; e.lon = p.lon; }
     if (p.distrib !== undefined) e.distrib = p.distrib;
     return e;

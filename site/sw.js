@@ -1,9 +1,9 @@
 /* Offline režim: aplikace se načte i bez internetu, data se zkusí vždy stáhnout čerstvá.
    Při změně souborů zvyšte číslo verze, aby se stará mezipaměť zahodila. */
-var CACHE = 'radar-v1';
+var CACHE = 'radar-v3';
 var SHELL = [
-  './', 'index.html', 'style.css', 'app.js', 'diff.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png',
-  'vendor/leaflet.js', 'vendor/leaflet.css', 'vendor/xlsx.full.min.js', 'data/data.json'
+  './', 'index.html', 'style.css', 'app.js', 'ai.js', 'diff.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png',
+  'vendor/leaflet.js', 'vendor/leaflet.css', 'vendor/leaflet.markercluster.js', 'vendor/MarkerCluster.css', 'vendor/xlsx.full.min.js', 'data/data.json'
 ];
 
 self.addEventListener('install', function (e) {
