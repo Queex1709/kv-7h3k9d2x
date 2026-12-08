@@ -41,7 +41,7 @@ jobs:
           SOURCE_URL: ${{ vars.SOURCE_URL }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           NOTIFY_WEBHOOK_URL: ${{ secrets.NOTIFY_WEBHOOK_URL }}
-        run: node scripts/sync.js
+        run: node scripts/sync.js || (echo 'První pokus selhal, opakuji za 90 s.'; sleep 90; node scripts/sync.js)
 
       - name: AI ověření nových provozoven (Gemini)
         if: ${{ vars.SYNC != 'off' && github.event_name != 'push' }}
