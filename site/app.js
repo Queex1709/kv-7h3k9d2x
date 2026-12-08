@@ -21,7 +21,7 @@
   var POS_STEP = 300;
 
   var state = {
-    posLimit: 300, view: 'events', district: 'all', type: 'all', dist: 'all', cat: 'all', q: '',
+    posLimit: 300, view: 'events', district: 'all', type: 'all', dist: 'all', cat: 'all', q: '', hot: false, week: false,
     data: { premises: [], events: [], closed: [], demo: false }, mode: 'github',
     statuses: {}, distrib: null, lastSeen: null, evByPrem: {}, banner: ''
   };
@@ -127,7 +127,25 @@
   }
 
   /* ---------- filtry ---------- */
+  /* skóre leadu: čerstvost + typ provozu (co operátora zajímá) + ověření AI; místa s naší distribucí nemají skóre */
+  var CATW = { vecerka: 40, tabak: 40, vietnamska: 35, suvenyry: 35, smenarna: 30, potraviny: 25, delikatesy: 20, napoje: 20, pecivo: 15, ovoce: 15, obchod: 15, stravovani: 10, sluzby: 5, ostatni: 0, kancelar: -30 };
+  function leadScore(e) {
+    if (!e || e.type === 'zruseno' || distribOf(e)) return 0;
+    var age = Math.max(0, D.daysBetween(e.d, todayIso()));
+    var sc = (age <= 3 ? 30 : (age <= 7 ? 15 : (age <= 14 ? 5 : 0))) + (CATW[effCat(e)] || 0) + (e.type === 'najemce' ? 5 : 0);
+    var a = state.aiv && state.aiv[e.id];
+    if (a && a.g) sc += a.v === 'ano' ? 10 : (a.v === 'ne' ? -50 : 0);
+    return sc;
+  }
+  function isHot(e) { return leadScore(e) >= 60; }
+  function hotTag(e) { return isHot(e) ? ' <span class="hottag" title="Čerstvý lead v zajímavém oboru bez naší distribuce">HORKÝ</span>' : ''; }
   function pass(x, withType) {
+    if (state.hot || state.week) {
+      var ev0 = x.type ? x : state.evByPrem[x.id];
+      if (!ev0) return false;
+      if (state.hot && !isHot(ev0)) return false;
+      if (state.week && ev0.d < addDays(todayIso(), -7)) return false;
+    }
     if (state.district !== 'all' && x.dist !== state.district) return false;
     if (state.cat !== 'all' && effCat(x) !== state.cat) return false;
     if (state.dist !== 'all' && (state.dist === 'yes') !== distribOf(x)) return false;
@@ -180,6 +198,9 @@
     $('typeBtns').innerHTML = btns([['all', 'Všechny typy (' + ct('all') + ')'], ['nova', 'Nová provozovna (' + ct('nova') + ')'],
       ['najemce', 'Změna nájemce (' + ct('najemce') + ')'], ['zruseno', 'Zrušeno (' + ct('zruseno') + ')']], state.type, 'type', true);
     $('distBtns').innerHTML = btns([['all', 'Vše (' + cx('all') + ')'], ['yes', 'Máme distribuci (' + cx('yes') + ')'], ['no', 'Bez distribuce (' + cx('no') + ')']], state.dist, 'dist', true);
+    var qdefs = [['hot', 'Horké leady', state.hot], ['week', 'Posledních 7 dní', state.week]].concat(['tabak', 'vecerka', 'vietnamska', 'suvenyry', 'smenarna'].map(function (c) { return ['cat:' + c, CATS[c], state.cat === c]; }));
+    $('quick').innerHTML = qdefs.map(function (d) { return '<button type="button" class="qchip' + (d[2] ? ' on' : '') + '" data-act="quick" data-val="' + d[0] + '" aria-pressed="' + (d[2] ? 'true' : 'false') + '">' + d[1] + '</button>'; }).join('');
+    $('cat').value = state.cat;
     Array.prototype.forEach.call(document.querySelectorAll('#tabs .tab'), function (t) {
       var on = t.getAttribute('data-val') === state.view;
       t.classList.toggle('on', on); t.setAttribute('aria-selected', on ? 'true' : 'false');
@@ -244,7 +265,7 @@
       return hd + '<div class="row" role="row">' +
         '<div role="cell"><div class="b num-t">' + fmtDate(e.d) + '</div>' + (rel ? '<div class="sub">' + rel + '</div>' : '') + '</div>' +
         '<div role="cell">' + typeBadge(e) + '</div>' +
-        '<div role="cell" style="min-width:0"><div class="b">' + esc(e.name) + '</div><div class="sub num-t">IČO ' + esc(e.ico || '—') + (icpOf(e.id) ? ' · IČP ' + esc(icpOf(e.id)) : '') + '</div>' +
+        '<div role="cell" style="min-width:0"><div class="b">' + esc(e.name) + hotTag(e) + '</div><div class="sub num-t">IČO ' + esc(e.ico || '—') + (icpOf(e.id) ? ' · IČP ' + esc(icpOf(e.id)) : '') + '</div>' +
           (e.type === 'najemce' && e.prevName ? '<div class="prev">Dříve: ' + esc(e.prevName) + (e.prevIco ? ' (IČO ' + esc(e.prevIco) + ')' : '') + '</div>' : '') + '</div>' +
         '<div role="cell" style="min-width:0"><div style="font-weight:500">' + esc(e.street) + '</div><div class="sub">' + esc((e.psc || '') + ' ' + distName(e.dist)) + '</div>' + mapLink(e) + '</div>' +
         '<div role="cell" style="min-width:0"><div class="b">' + catHtml(e) + '</div><div class="sub">' + esc(naceText(e)) + '</div>' + aiBadge(e) + '</div>' +
@@ -258,11 +279,11 @@
   function renderBoard(list) {
     var leads = list.filter(function (e) { return e.type !== 'zruseno' && !distribOf(e); });
     $('view-board').innerHTML = '<div class="boardnote">Obchodní příležitosti: jen místa, kde ještě nemáme distribuci. Karty posouváte mezi sloupci a stav se ukládá.</div><div class="boardcols">' + ['novy', 'osloveno', 'uzavreno'].map(function (s) {
-      var items = leads.filter(function (e) { return statusOf(e) === s; });
+      var items = leads.filter(function (e) { return statusOf(e) === s; }).sort(function (a, b) { return leadScore(b) - leadScore(a) || (a.d < b.d ? 1 : -1); });
       var body = items.length ? items.map(function (e) {
         return '<div class="kc" draggable="true" data-id="' + esc(e.id) + '">' +
           '<div class="irow">' + typeBadge(e, true) + distBadge(e, true) + '</div>' +
-          '<div class="b">' + esc(e.name) + '</div><div class="sub num-t">IČO ' + esc(e.ico || '—') + '</div>' +
+          '<div class="b">' + esc(e.name) + hotTag(e) + '</div><div class="sub num-t">IČO ' + esc(e.ico || '—') + '</div>' +
           '<div style="margin-top:2px;font-size:13px">' + esc(e.street) + ', ' + esc(distName(e.dist)) + '</div>' +
           (e.type === 'najemce' && e.prevName ? '<div class="prev">Dříve: ' + esc(e.prevName) + '</div>' : '') +
           '<div class="sub">' + catHtml(e) + ' · ' + fmtDate(e.d) + '</div>' + aiBadge(e) + mapLink(e) +
@@ -591,6 +612,11 @@
     if (!el) return;
     var act = el.getAttribute('data-act'), val = el.getAttribute('data-val');
     if (act === 'district') { state.district = val; state.posLimit = 300; }
+    else if (act === 'quick') {
+      if (val === 'hot') state.hot = !state.hot; else if (val === 'week') state.week = !state.week;
+      else { var c = val.slice(4); state.cat = state.cat === c ? 'all' : c; }
+      state.posLimit = 300;
+    }
     else if (act === 'type') state.type = val;
     else if (act === 'dist') { state.dist = val; state.posLimit = 300; }
     else if (act === 'view') { state.view = val; try { window.scrollTo({ top: 0 }); } catch (x) { /* nic */ } }
@@ -651,7 +677,7 @@
   var installEvt = null;
   var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone;
   if (standalone) $('installBtn').hidden = true;
-  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; });
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; $('installBtn').classList.add('can'); });
   $('installBtn').addEventListener('click', function () {
     if (installEvt) { installEvt.prompt(); installEvt = null; } else $('instDlg').showModal();
   });
