@@ -34,6 +34,7 @@ const GUIDE = 'Klasifikuješ provozovny v centru Prahy (Praha 1 a 2) pro obchodn
   'sluzby = kadeřnictví, kosmetika, masáže, opravny, pošta, banka, ubytování, hotel, cestovní kancelář, fitness\n' +
   'kancelar = firma bez zjevného provozu pro zákazníky: konzultace, IT, právo, účetnictví, reklama, nemovitosti, holding, virtuální sídlo\n' +
   'ostatni = nelze rozumně určit\n' +
+  'Důležité: obchodní tým hledá prodejny, kam se dají distribuovat SIM karty, takže kancelář je pro něj k ničemu. Firmy s názvem jako Consulting, Holding, Invest, Capital, Trade, Group, Advisory, Real Estate, Media, Solutions, Services a s předmětem podnikání jako poradenství, správa majetku, pronájem nemovitostí, zprostředkování, IT nebo reklama bez prodejního provozu dej kancelar. Když název ani obor nenapovídá prodejnu či službu pro zákazníky a jde o s.r.o./a.s., dej kancelar se střední jistotou.\n' +
   'Zásady: rozhoduj podle názvu, předmětu podnikání a oboru (NACE). Jméno osoby bez dalšího oboru znamená ostatni s nízkou jistotou. ' +
   'Hádej jen tehdy, když je to opravdu pravděpodobné; jinak ostatni. U každé položky uveď jistotu j: "v" = vysoká (název nebo obor to jasně říká), "s" = střední, "n" = nízká (jen odhad). ' +
   'Odpověz POUZE JSON polem ve tvaru [{"id":"...","k":"kód","j":"v|s|n"}], pro každou vstupní položku jedna.';

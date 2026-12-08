@@ -21,7 +21,7 @@
   var POS_STEP = 300;
 
   var state = {
-    posLimit: 300, view: 'events', district: 'all', type: 'all', dist: 'all', cat: 'all', q: '', hot: false, week: false,
+    posLimit: 300, view: 'events', district: 'all', type: 'all', dist: 'all', cat: 'all', q: '', hot: false, week: false, noOffice: lsGet('radar-office') !== '0',
     data: { premises: [], events: [], closed: [], demo: false }, mode: 'github',
     statuses: {}, distrib: null, lastSeen: null, evByPrem: {}, banner: ''
   };
@@ -130,7 +130,7 @@
   /* skóre leadu: čerstvost + typ provozu (co operátora zajímá) + ověření AI; místa s naší distribucí nemají skóre */
   var CATW = { vecerka: 40, tabak: 40, vietnamska: 35, suvenyry: 35, smenarna: 30, potraviny: 25, delikatesy: 20, napoje: 20, pecivo: 15, ovoce: 15, obchod: 15, stravovani: 10, sluzby: 5, ostatni: 0, kancelar: -30 };
   function leadScore(e) {
-    if (!e || e.type === 'zruseno' || distribOf(e)) return 0;
+    if (!e || e.type === 'zruseno' || distribOf(e) || effCat(e) === 'kancelar') return 0;
     var age = Math.max(0, D.daysBetween(e.d, todayIso()));
     var sc = (age <= 3 ? 30 : (age <= 7 ? 15 : (age <= 14 ? 5 : 0))) + (CATW[effCat(e)] || 0) + (e.type === 'najemce' ? 5 : 0);
     var a = state.aiv && state.aiv[e.id];
@@ -140,6 +140,7 @@
   function isHot(e) { return leadScore(e) >= 60; }
   function hotTag(e) { return isHot(e) ? ' <span class="hottag" title="Čerstvý lead v zajímavém oboru bez naší distribuce">HORKÝ</span>' : ''; }
   function pass(x, withType) {
+    if (isOffice(x)) return false;
     if (state.hot || state.week) {
       var ev0 = x.type ? x : state.evByPrem[x.id];
       if (!ev0) return false;
@@ -156,7 +157,8 @@
   }
   function filteredEvents() { return state.data.events.filter(function (e) { return pass(e, true); }); }
   function filteredPremises() { return state.data.premises.filter(function (p) { return pass(p, false); }); }
-  function inDistrict(list) { return list.filter(function (x) { return state.district === 'all' || x.dist === state.district; }); }
+  function isOffice(x) { return state.noOffice && effCat(x) === 'kancelar'; }
+  function inDistrict(list) { return list.filter(function (x) { return (state.district === 'all' || x.dist === state.district) && !isOffice(x); }); }
 
   /* ---------- vykreslení ---------- */
   function btns(defs, cur, act, chip) {
@@ -198,7 +200,7 @@
     $('typeBtns').innerHTML = btns([['all', 'Všechny typy (' + ct('all') + ')'], ['nova', 'Nová provozovna (' + ct('nova') + ')'],
       ['najemce', 'Změna nájemce (' + ct('najemce') + ')'], ['zruseno', 'Zrušeno (' + ct('zruseno') + ')']], state.type, 'type', true);
     $('distBtns').innerHTML = btns([['all', 'Vše (' + cx('all') + ')'], ['yes', 'Máme distribuci (' + cx('yes') + ')'], ['no', 'Bez distribuce (' + cx('no') + ')']], state.dist, 'dist', true);
-    var qdefs = [['hot', 'Horké leady', state.hot], ['week', 'Posledních 7 dní', state.week]].concat(['tabak', 'vecerka', 'vietnamska', 'suvenyry', 'smenarna'].map(function (c) { return ['cat:' + c, CATS[c], state.cat === c]; }));
+    var qdefs = [['hot', 'Horké leady', state.hot], ['week', 'Posledních 7 dní', state.week], ['office', 'Bez kanceláří', state.noOffice]].concat(['tabak', 'vecerka', 'vietnamska', 'suvenyry', 'smenarna'].map(function (c) { return ['cat:' + c, CATS[c], state.cat === c]; }));
     $('quick').innerHTML = qdefs.map(function (d) { return '<button type="button" class="qchip' + (d[2] ? ' on' : '') + '" data-act="quick" data-val="' + d[0] + '" aria-pressed="' + (d[2] ? 'true' : 'false') + '">' + d[1] + '</button>'; }).join('');
     $('cat').value = state.cat;
     Array.prototype.forEach.call(document.querySelectorAll('#tabs .tab'), function (t) {
@@ -463,7 +465,7 @@
   /* ---------- export ---------- */
   function exportNew() {
     var since = addDays(todayIso(), -7);
-    var evs = state.data.events.filter(function (e) { return e.type !== 'zruseno' && e.d >= since && !distribOf(e); })
+    var evs = state.data.events.filter(function (e) { return e.type !== 'zruseno' && e.d >= since && !distribOf(e) && effCat(e) !== 'kancelar'; })
       .sort(function (a, b) { return a.d < b.d ? 1 : (a.d > b.d ? -1 : 0); });
     if (!evs.length) { alert('Za posledních 7 dní nejsou žádné nové leady bez distribuce.'); return; }
     var rows = [['Datum', 'Typ', 'Subjekt', 'IČO', 'Adresa', 'PSČ', 'Městská část', 'Kategorie', 'AI ověření', 'Stav oslovení', 'Dříve (název)', 'Mapy.cz']]
@@ -613,7 +615,8 @@
     var act = el.getAttribute('data-act'), val = el.getAttribute('data-val');
     if (act === 'district') { state.district = val; state.posLimit = 300; }
     else if (act === 'quick') {
-      if (val === 'hot') state.hot = !state.hot; else if (val === 'week') state.week = !state.week;
+      if (val === 'office') { state.noOffice = !state.noOffice; lsSet('radar-office', state.noOffice ? '1' : '0'); }
+      else if (val === 'hot') state.hot = !state.hot; else if (val === 'week') state.week = !state.week;
       else { var c = val.slice(4); state.cat = state.cat === c ? 'all' : c; }
       state.posLimit = 300;
     }
