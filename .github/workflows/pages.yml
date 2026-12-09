@@ -12,9 +12,10 @@ permissions:
   pages: write
   id-token: write
 
+# push (nasazení změn kódu) nesmí čekat na hodiny trvající synchronizaci, proto samostatné skupiny
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: pages-${{ github.event_name == 'push' && 'deploy' || 'sync' }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   build:
