@@ -11,7 +11,8 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="vendor/leaflet.css?v=16">
 <link rel="stylesheet" href="vendor/MarkerCluster.css?v=16">
-<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="style-m.css?v=18">
 <script>
 /* motiv se nastaví hned, aby při načtení neblikal */
 (function () {
@@ -21,6 +22,11 @@
     document.documentElement.setAttribute('data-theme', t);
   } catch (e) { document.documentElement.setAttribute('data-theme', 'light'); }
 })();
+</script>
+<script>
+/* telefon ve „verzi pro počítač“: okno je široké, obrazovka malá → mobilní vzhled přes html.m a zvětšení */
+(function(){try{var d=document.documentElement,S=screen.width,L=window.innerWidth;
+if(window.matchMedia('(pointer:coarse)').matches&&S&&S<=820&&L>=860){d.classList.add('m');d.style.zoom=(L/S).toFixed(3);}}catch(e){}})();
 </script>
 </head>
 <body>
@@ -241,7 +247,7 @@
   </section>
 
   <p class="foot" id="foot"></p>
-  <p class="foot" style="margin-top:0">Verze aplikace 16</p>
+  <p class="foot" style="margin-top:0">Verze aplikace 18</p>
 </main>
 
 <dialog id="instDlg" style="max-width:420px;border-radius:16px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:22px">
