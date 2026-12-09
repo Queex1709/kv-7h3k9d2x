@@ -13,7 +13,7 @@ const MODELS = (process.env.GEMINI_MODEL || 'gemini-flash-latest,gemini-3.5-flas
 const BATCH = +process.env.AI_BATCH || 25;
 const MAX_CALLS = +process.env.AI_CLS_MAX || 120;
 const GAP_MS = +process.env.AI_GAP_MS || 7000;
-const CATS = ['vecerka', 'potraviny', 'delikatesy', 'ovoce', 'pecivo', 'napoje', 'tabak', 'suvenyry', 'smenarna', 'vietnamska', 'obchod', 'stravovani', 'sluzby', 'kancelar', 'ostatni'];
+const CATS = ['ubytovani', 'vecerka', 'potraviny', 'delikatesy', 'ovoce', 'pecivo', 'napoje', 'tabak', 'suvenyry', 'smenarna', 'vietnamska', 'obchod', 'stravovani', 'sluzby', 'kancelar', 'ostatni'];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const hash = (p) => crypto.createHash('md5').update([p.name, p.obor || '', p.nace || ''].join('|')).digest('hex').slice(0, 8);
 
@@ -32,6 +32,7 @@ const GUIDE = 'Klasifikuješ provozovny v centru Prahy (Praha 1 a 2) pro obchodn
   'obchod = jiný maloobchod (oblečení, obuv, elektro, knihy, drogerie, lékárna, optika, květiny, galerie, nábytek)\n' +
   'stravovani = restaurace, bar, hospoda, kavárna, bistro, fast food, hotelová restaurace, catering\n' +
   'sluzby = kadeřnictví, kosmetika, masáže, opravny, pošta, banka, ubytování, hotel, cestovní kancelář, fitness\n' +
+  'ubytovani = hotel, hostel, penzion, apartmány, ubytovací služby (nezajímavé, tam se karty nedistribuují)\n' +
   'kancelar = firma bez zjevného provozu pro zákazníky: konzultace, IT, právo, účetnictví, reklama, nemovitosti, holding, virtuální sídlo\n' +
   'ostatni = nelze rozumně určit\n' +
   'Důležité: obchodní tým hledá prodejny, kam se dají distribuovat SIM karty, takže kancelář je pro něj k ničemu. Firmy s názvem jako Consulting, Holding, Invest, Capital, Trade, Group, Advisory, Real Estate, Media, Solutions, Services a s předmětem podnikání jako poradenství, správa majetku, pronájem nemovitostí, zprostředkování, IT nebo reklama bez prodejního provozu dej kancelar. Když název ani obor nenapovídá prodejnu či službu pro zákazníky a jde o s.r.o./a.s., dej kancelar se střední jistotou.\n' +
@@ -87,7 +88,7 @@ async function ask(batch) {
   const prem = Array.isArray(data.premises) ? data.premises : Object.values(data.premises || {});
   const premIds = new Set(prem.map((p) => p.id));
   /* pořadí: nejdřív místa z událostí, pak ta, kde pravidla nic nepoznala a je znám obor, pak zbytek */
-  const rank = (p) => (evIds.has(p.id) ? 0 : (p.cat === 'ostatni' && p.obor ? 1 : (p.cat === 'ostatni' ? 2 : 3)));
+  const rank = (p) => (p.cat === 'kancelar' || p.cat === 'ubytovani' ? 9 : evIds.has(p.id) ? 0 : (p.cat === 'ostatni' && p.obor ? 1 : (p.cat === 'ostatni' ? 2 : 3)));
   const todo = prem.filter((p) => !out[p.id] || out[p.id].h !== hash(p)).sort((a, b) => rank(a) - rank(b));
   console.log('AI třídění: ' + todo.length + ' provozoven čeká, dávka ' + BATCH + ', max ' + MAX_CALLS + ' dotazů.');
   let calls = 0, done = 0;

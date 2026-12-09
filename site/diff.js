@@ -10,7 +10,7 @@
     vecerka: 'Večerka / minimarket', potraviny: 'Potraviny', delikatesy: 'Delikatesy',
     ovoce: 'Ovoce a zelenina', pecivo: 'Pečivo', napoje: 'Nápoje',
     tabak: 'Tabák', suvenyry: 'Suvenýry', smenarna: 'Směnárna',
-    vietnamska: 'Vietnamská prodejna', obchod: 'Ostatní obchod', stravovani: 'Stravování', sluzby: 'Služby', kancelar: 'Kancelář / bez prodeje', ostatni: 'Ostatní'
+    vietnamska: 'Vietnamská prodejna', ubytovani: 'Hotel / ubytování', obchod: 'Ostatní obchod', stravovani: 'Stravování', sluzby: 'Služby', kancelar: 'Kancelář / bez prodeje', ostatni: 'Ostatní'
   };
 
   function stripDia(s) { return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, ''); }
@@ -35,8 +35,11 @@
     return (name + ' ' + num).trim();
   }
 
-  function inferCat(nace, name) {
-    var n = norm(name);
+  /* Kategorie provozovny z názvu, oboru (předmět podnikání; více živností odděleno „;“) a NACE.
+     Pořadí: konkrétní zboží → stravování → ubytování → osobní služby → prodej → kancelář (první živnost) → ostatní. */
+  function inferCat(nace, name, obor) {
+    var first = norm(String(obor || '').split(';')[0]);
+    var n = norm(name) + ' ' + norm(obor);
     var c = String(nace || '').replace(/[^0-9.]/g, '');
     if (/smenarn|exchange/.test(n)) return 'smenarna';
     if (/tabak|tobacco/.test(n) || c.indexOf('47.26') === 0) return 'tabak';
@@ -48,9 +51,17 @@
     if (c.indexOf('47.11') === 0 || /vecerk|minimarket|mini market|nonstop|potravin/.test(n)) {
       return /potravin/.test(n) ? 'potraviny' : 'vecerka';
     }
-    if (/koupe zbozi|maloobchod|prodejn|prodej (zbozi|vyrobk|potravin|textil|obuvi)|obchod s |obchodni cinnost|bazar|zastavarn|second hand|e-?shop|telefon|mobil|elektro|knihkup|papirnictv|kvetin|drogerie|optika|lekarn/.test(n)) return 'obchod';
-    if (/hostinsk|restaurac|stravov|kavarn|pizz|bufet|bistro|cukrarn|\bbar\b|\bpub\b|hospod|vinarn|jidelna|rychle obcerstveni|kebab|sushi/.test(n)) return 'stravovani';
-    if (/kadern|kosmet|masaz|holic|pedikur|manikur|nehtov|oprav|cistirn|pradeln|ubytov|taxi|tetovan|fitness|solari|sluzby|poradenstv|realit/.test(n)) return 'sluzby';
+    if (/hostinsk|restaurac|stravov|kavarn|pizz|bufet|bistro|\bbar\b|\bpub\b|hospod|hostinec|vinarn|jidelna|rychle obcerstveni|kebab|sushi|catering/.test(n)) return 'stravovani';
+    if (/ubytov|hotel|hostel|penzion|apartm/.test(n)) return 'ubytovani';
+    if (/kadern|kosmet|masaz|holic|pedikur|manikur|nehtov|cistirn|pradeln|tetovan|fitness|solari|integrita lidske kuze|osobni hygien|rekondicn|fotograf|taxi|cestovn[i]? (agentur|kancelar)/.test(n)) return 'sluzby';
+    var nm = norm(name);
+    if (!/s\.r\.o|a\.s\.|spol|v\.o\.s|\bk\.s\./.test(nm) && /\b(nguyen|tran|pham|hoang|dang|bui|truong|dinh|duong|trinh|phan|thi|van|duc|huu|minh|thanh|linh|hong|hai|quang|huy|thuy|ngoc|tuan|anh|lan|mai|nam|long|khanh)\b/.test(nm) && /maloobchod|koupe zbozi|prodej|obchod/.test(first + ' ' + norm(obor).slice(0, 80))) return 'vietnamska';
+    if (/kulturn|zabavn/.test(first)) return 'sluzby';
+    /* kancelář / bez prodeje: rozhoduje první živnost nebo název firmy */
+    if (/poradensk|konzultac|ucetn|danov|reklamn|marketing|medialn|administrativn|organizacne|software|informacnich technolog|nemovitost|realit|prekladatel|tlumocn|projekt|provadeni staveb|stavebn|navrhar|designersk|vydavatel|polygraf|zprostredkov|vzdelavani|vychova|kurz|skolen|skladovani|zasilatelstv|technick|testovani|ostraha|odpad|tepeln|zpravodajsk|zpracovani dat|databank|pozemkovych|pronajem|podnikatelsk|financn|ekonomick|sprava|autoskol|psycholog|zemedelstv|zahradnic|lesnic|velkoobchod$|vyroba|montaz|instalac|dopravn|kuryr|logisti/.test(first) ||
+        /consult|holding|invest|capital|advisory|\bgroup\b|\breal\b|trading|solutions|partners|management|finance|\bit\b|software|media/.test(norm(name))) return 'kancelar';
+    if (/koupe zbozi|maloobchod|prodejn|prodej (zbozi|vyrobk|potravin|textil|obuvi|kvasneho)|obchod s |obchodni cinnost|bazar|zastavarn|second hand|e-?shop|telefon|mobil|elektro|knihkup|papirnictv|kvetin|drogerie|optik|lekarn|zlatnictvi|klenotnictvi|kulturnich pamatek/.test(n)) return 'obchod';
+    if (/oprav|sluzby|poradenstv/.test(n)) return 'sluzby';
     return 'ostatni';
   }
 
@@ -174,7 +185,7 @@
       var d2 = detectDistrict(map.district ? r[map.district] : '', psc);
       if (d2) dist = d2;
       if (!dist) dist = PSC_DIST[psc] || '';
-      var cat = inferCat(nace, name + ' ' + (map.cat ? r[map.cat] : ''));
+      var cat = inferCat(nace, name, map.cat ? r[map.cat] : '');
       var icp = map.id ? String(r[map.id]).trim() : '';
       var id = icp || (ico + '@' + addrKey(street));
       if (seen[id]) { skipped++; return; }

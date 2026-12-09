@@ -127,6 +127,9 @@ async function notify(created) {
     console.log('Zatím nebyla nalezena žádná provozovna v ' + WANT.join('+') + ', data se nepřepisují.');
     return;
   }
+  /* kategorie se přepočítají pravidly z oboru (kanceláře, ubytování…) u všech míst i událostí */
+  Object.keys(out.state.premises).forEach((k) => { const p = out.state.premises[k]; p.cat = D.inferCat(p.nace, p.name, p.obor); });
+  out.state.events.forEach((e) => { const p = out.state.premises[e.id]; e.cat = p ? p.cat : D.inferCat(e.nace, e.name, e.obor); });
   const data = {
     demo: false, generated: new Date().toISOString(),
     premises: Object.keys(out.state.premises).sort().map((k) => out.state.premises[k]),

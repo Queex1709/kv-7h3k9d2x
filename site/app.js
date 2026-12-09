@@ -43,7 +43,13 @@
     return '';
   }
   /* kategorie: AI určení (jen s jistotou vysoká/střední) má přednost před pravidly */
-  function effCat(x) { var a = state.aity && state.aity[x.id]; return (a && a.j !== 'n' && CATS[a.k] && !(a.k === 'ostatni' && x.cat !== 'ostatni')) ? a.k : x.cat; }
+  var SHOPCATS = { vecerka: 1, potraviny: 1, delikatesy: 1, tabak: 1, suvenyry: 1, smenarna: 1, vietnamska: 1, obchod: 1, stravovani: 1, ovoce: 1, pecivo: 1, napoje: 1 };
+  function effCat(x) {
+    var a = state.aity && state.aity[x.id];
+    if (!a || a.j === 'n' || !CATS[a.k] || a.k === 'ostatni') return x.cat;
+    if ((x.cat === 'kancelar' || x.cat === 'ubytovani') && !(a.j === 'v' && SHOPCATS[a.k])) return x.cat;
+    return a.k;
+  }
   function catName(x) { return CATS[effCat(x)] || 'Ostatní'; }
   function catHtml(x) { var a = state.aity && state.aity[x.id]; var ai = a && a.j !== 'n' && effCat(x) === a.k; return esc(catName(x)) + (ai ? ' <span class="aitag" title="Kategorie určila AI (' + (a.j === 'v' ? 'jistě' : 'spíše') + ')">AI</span>' : ''); }
   function todayIso() { return isoDate(new Date()); }
@@ -128,9 +134,9 @@
 
   /* ---------- filtry ---------- */
   /* skóre leadu: čerstvost + typ provozu (co operátora zajímá) + ověření AI; místa s naší distribucí nemají skóre */
-  var CATW = { vecerka: 40, tabak: 40, vietnamska: 35, suvenyry: 35, smenarna: 30, potraviny: 25, delikatesy: 20, napoje: 20, pecivo: 15, ovoce: 15, obchod: 15, stravovani: 10, sluzby: 5, ostatni: 0, kancelar: -30 };
+  var CATW = { vecerka: 40, tabak: 40, vietnamska: 35, suvenyry: 35, smenarna: 30, potraviny: 25, delikatesy: 20, napoje: 20, pecivo: 15, ovoce: 15, obchod: 15, stravovani: 10, sluzby: 5, ostatni: 0, kancelar: -30, ubytovani: -30 };
   function leadScore(e) {
-    if (!e || e.type === 'zruseno' || distribOf(e) || effCat(e) === 'kancelar') return 0;
+    if (!e || e.type === 'zruseno' || distribOf(e) || effCat(e) === 'kancelar' || effCat(e) === 'ubytovani') return 0;
     var age = Math.max(0, D.daysBetween(e.d, todayIso()));
     var sc = (age <= 3 ? 30 : (age <= 7 ? 15 : (age <= 14 ? 5 : 0))) + (CATW[effCat(e)] || 0) + (e.type === 'najemce' ? 5 : 0);
     var a = state.aiv && state.aiv[e.id];
@@ -157,7 +163,7 @@
   }
   function filteredEvents() { return state.data.events.filter(function (e) { return pass(e, true); }); }
   function filteredPremises() { return state.data.premises.filter(function (p) { return pass(p, false); }); }
-  function isOffice(x) { return state.noOffice && effCat(x) === 'kancelar'; }
+  function isOffice(x) { var k = effCat(x); return state.noOffice && (k === 'kancelar' || k === 'ubytovani'); }
   function inDistrict(list) { return list.filter(function (x) { return (state.district === 'all' || x.dist === state.district) && !isOffice(x); }); }
 
   /* ---------- vykreslení ---------- */
@@ -200,7 +206,7 @@
     $('typeBtns').innerHTML = btns([['all', 'Všechny typy (' + ct('all') + ')'], ['nova', 'Nová provozovna (' + ct('nova') + ')'],
       ['najemce', 'Změna nájemce (' + ct('najemce') + ')'], ['zruseno', 'Zrušeno (' + ct('zruseno') + ')']], state.type, 'type', true);
     $('distBtns').innerHTML = btns([['all', 'Vše (' + cx('all') + ')'], ['yes', 'Máme distribuci (' + cx('yes') + ')'], ['no', 'Bez distribuce (' + cx('no') + ')']], state.dist, 'dist', true);
-    var qdefs = [['hot', 'Horké leady', state.hot], ['week', 'Posledních 7 dní', state.week], ['office', 'Bez kanceláří', state.noOffice]].concat(['tabak', 'vecerka', 'vietnamska', 'suvenyry', 'smenarna'].map(function (c) { return ['cat:' + c, CATS[c], state.cat === c]; }));
+    var qdefs = [['hot', 'Horké leady', state.hot], ['week', 'Posledních 7 dní', state.week], ['office', 'Bez kanceláří a hotelů', state.noOffice]].concat(['tabak', 'vecerka', 'vietnamska', 'suvenyry', 'smenarna'].map(function (c) { return ['cat:' + c, CATS[c], state.cat === c]; }));
     $('quick').innerHTML = qdefs.map(function (d) { return '<button type="button" class="qchip' + (d[2] ? ' on' : '') + '" data-act="quick" data-val="' + d[0] + '" aria-pressed="' + (d[2] ? 'true' : 'false') + '">' + d[1] + '</button>'; }).join('');
     $('cat').value = state.cat;
     Array.prototype.forEach.call(document.querySelectorAll('#tabs .tab'), function (t) {
@@ -500,7 +506,7 @@
   /* ---------- export ---------- */
   function exportNew() {
     var since = addDays(todayIso(), -7);
-    var evs = state.data.events.filter(function (e) { return e.type !== 'zruseno' && e.d >= since && !distribOf(e) && effCat(e) !== 'kancelar'; })
+    var evs = state.data.events.filter(function (e) { return e.type !== 'zruseno' && e.d >= since && !distribOf(e) && effCat(e) !== 'kancelar' && effCat(e) !== 'ubytovani'; })
       .sort(function (a, b) { return a.d < b.d ? 1 : (a.d > b.d ? -1 : 0); });
     if (!evs.length) { alert('Za posledních 7 dní nejsou žádné nové leady bez distribuce.'); return; }
     var rows = [['Datum', 'Typ', 'Subjekt', 'IČO', 'Adresa', 'PSČ', 'Městská část', 'Kategorie', 'AI ověření', 'Stav oslovení', 'Dříve (název)', 'Mapy.cz']]
