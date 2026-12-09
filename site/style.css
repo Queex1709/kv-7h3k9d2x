@@ -397,3 +397,5 @@ body.v-map .charts,body.v-ai .charts{display:none}
 .hb b{text-align:right}
 @media (max-width:900px){.charts{grid-template-columns:1fr}}
 @media (max-width:700px){.charts{margin-top:10px;gap:10px}.card.chart{padding:14px}.hb{grid-template-columns:104px 1fr 24px}}
+.deskwarn{position:sticky;top:0;z-index:50;background:var(--accent);color:#fff;padding:18px 22px;font-size:26px;line-height:1.35}
+.deskwarn b{display:block;margin-bottom:6px;font-size:30px}

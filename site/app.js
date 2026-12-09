@@ -787,3 +787,16 @@
   }
   init();
 })();
+
+/* telefon v režimu „Verze pro počítač“: stránka se pak zobrazí jako na PC; upozorníme, jak to vypnout */
+(function () {
+  try {
+    var touch = window.matchMedia && window.matchMedia('(pointer:coarse)').matches;
+    if (touch && screen.width && screen.width <= 820 && window.innerWidth >= 860) {
+      var b = document.createElement('div');
+      b.className = 'deskwarn';
+      b.innerHTML = '<b>Telefon zobrazuje verzi pro počítač.</b> Otevřete menu prohlížeče (⋮ nebo Aa) a vypněte „Verze pro počítač“ / „Zobrazit jako na počítači“. Pak se aplikace přepne na mobilní vzhled.';
+      document.body.insertBefore(b, document.body.firstChild);
+    }
+  } catch (e) {}
+})();
