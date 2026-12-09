@@ -50,14 +50,6 @@ jobs:
             if [ $(( $(date +%s) - start )) -lt 900 ]; then echo 'První pokus selhal brzy, opakuji za 90 s.'; sleep 90; MAX_MINUTES=200 node scripts/sync.js; else exit 1; fi
           }
 
-      - name: AI ověření nových provozoven (Gemini)
-        if: ${{ vars.SYNC != 'off' && github.event_name != 'push' }}
-        continue-on-error: true
-        timeout-minutes: 15
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: node scripts/ai-verify.js
-
       - name: AI třídění provozoven (Gemini)
         if: ${{ vars.SYNC != 'off' && github.event_name != 'push' }}
         continue-on-error: true
@@ -65,6 +57,14 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: node scripts/ai-classify.js
+
+      - name: AI ověření nových provozoven (Gemini)
+        if: ${{ vars.SYNC != 'off' && github.event_name != 'push' }}
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: node scripts/ai-verify.js
 
       - name: Notifikace do mobilu (ntfy)
         if: ${{ vars.SYNC != 'off' && github.event_name != 'push' }}

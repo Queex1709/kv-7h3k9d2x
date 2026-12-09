@@ -47,7 +47,7 @@ async function ask(e) {
     for (let k = 0; k < 3; k++) {
       try { return await call(model, e, searchOn); }
       catch (err) {
-        if (err.status === 429 && searchOn) { console.log('  vyhledávání na webu bez kvóty, pokračuji bez něj (jen odhad typu).'); searchOn = false; k--; continue; }
+        if (err.status === 429) { const q = new Error('limit'); q.limit = true; throw q; }
         if (err.status === 429) { const q = new Error('limit'); q.limit = true; throw q; }
         if (err.status === 503 || err.status === 500) { await sleep(5000 * (k + 1)); continue; }
         if (err.status === 404) break;

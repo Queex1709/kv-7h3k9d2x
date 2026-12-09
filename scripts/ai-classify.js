@@ -12,7 +12,7 @@ const BASE = process.env.GEMINI_BASE || 'https://generativelanguage.googleapis.c
 const MODELS = (process.env.GEMINI_MODEL || 'gemini-flash-latest,gemini-3.5-flash,gemini-3.5-flash-lite').split(',');
 const BATCH = +process.env.AI_BATCH || 25;
 const MAX_CALLS = +process.env.AI_CLS_MAX || 120;
-const GAP_MS = +process.env.AI_GAP_MS || 4000;
+const GAP_MS = +process.env.AI_GAP_MS || 7000;
 const CATS = ['vecerka', 'potraviny', 'delikatesy', 'ovoce', 'pecivo', 'napoje', 'tabak', 'suvenyry', 'smenarna', 'vietnamska', 'obchod', 'stravovani', 'sluzby', 'kancelar', 'ostatni'];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const hash = (p) => crypto.createHash('md5').update([p.name, p.obor || '', p.nace || ''].join('|')).digest('hex').slice(0, 8);
@@ -47,7 +47,11 @@ async function call(model, batch) {
     generationConfig: { temperature: 0, responseMimeType: 'application/json' }
   };
   const r = await fetch(BASE + '/models/' + model + ':generateContent', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': KEY }, body: JSON.stringify(body) });
-  if (!r.ok) { const e = new Error('HTTP ' + r.status + ' ' + model); e.status = r.status; throw e; }
+  if (!r.ok) {
+    const t = await r.text().catch(() => ''); const e = new Error('HTTP ' + r.status + ' ' + model); e.status = r.status;
+    if (r.status === 429) { e.daily = /PerDay/i.test(t); const m = t.match(/retryDelay"?:\s*"?(\d+)/); e.wait = m ? Math.min(+m[1] + 2, 70) : 30; e.body = t.replace(/\s+/g, ' ').slice(0, 220); }
+    throw e;
+  }
   const j = await r.json();
   const c = j.candidates && j.candidates[0];
   const text = ((c && c.content && c.content.parts) || []).map((x) => x.text || '').join('');
@@ -60,7 +64,11 @@ async function ask(batch) {
     for (let k = 0; k < 3; k++) {
       try { return await call(model, batch); }
       catch (e) {
-        if (e.status === 429) { const q = new Error('limit'); q.limit = true; throw q; }
+        if (e.status === 429) {
+          console.log('  429: ' + e.body);
+          if (e.daily || k >= 2) { const q = new Error('limit'); q.limit = true; throw q; }
+          await sleep(e.wait * 1000); continue;
+        }
         if (e.status === 503 || e.status === 500) { await sleep(5000 * (k + 1)); continue; }
         if (e.status === 404) break;
         throw e;

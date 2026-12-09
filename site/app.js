@@ -171,7 +171,7 @@
   function typeBadge(e, sm) { var t = TYPE[e.type]; return '<span class="badge' + (sm ? ' sm' : '') + ' t-' + e.type + '">' + t.label + '</span>'; }
   function distBadge(x, sm) { var y = distribOf(x); return '<span class="badge' + (sm ? ' sm' : '') + ' ' + (y ? 'd-yes' : 'd-no') + '">' + (y ? 'Máme distribuci' : 'Bez distribuce') + '</span>'; }
   function aiBadge(e) {
-    var a = state.aiv && state.aiv[e.id]; if (!a) return '';
+    var a = state.aiv && state.aiv[e.id]; if (!a || !a.g) return '';
     var cls = a.v === 'ano' ? 't-nova' : (a.v === 'ne' ? 'd-no' : 'd-yes');
     var lab = !a.g ? 'AI: odhad typu' : (a.v === 'ano' ? 'AI: potvrzeno' : (a.v === 'ne' ? 'AI: nesedí' : 'AI: nejasné'));
     if (!a.g) cls = 'd-yes';
