@@ -19,7 +19,18 @@
   function normStreet(s) {
     var t = norm(s).replace(/\./g, ' ');
     t = t.replace(/\bnam\b/g, 'namesti').replace(/\btr\b/g, 'trida').replace(/\bnabr\b/g, 'nabrezi').replace(/\bul\b/g, '');
+    t = t.replace(/\bna prikopech\b/g, 'na prikope');
     return t.replace(/[^a-z0-9\/ ]/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  /* Všechny klíče adresy: ulice + každé číslo (popisné i orientační), protože zdroje čísla zapisují různě. */
+  function addrKeys(street) {
+    var t = normStreet(street);
+    var m = t.match(/^(.*?)(\d.*)$/);
+    if (!m) return [];
+    var name = m[1].trim(), out = [];
+    (m[2].match(/\d+[a-z]?/g) || []).slice(0, 2).forEach(function (n) { out.push(name + ' ' + n); });
+    return out;
   }
 
   /* Klíč místa: normalizovaný název ulice + orientační číslo ("Vinohradská 1234/48" = "Vinohradská 48"). */
@@ -269,7 +280,7 @@
   }
 
   return {
-    CATS: CATS, norm: norm, addrKey: addrKey, inferCat: inferCat, daysBetween: daysBetween,
+    CATS: CATS, norm: norm, addrKey: addrKey, addrKeys: addrKeys, inferCat: inferCat, daysBetween: daysBetween,
     parseCsv: parseCsv, detectColumns: detectColumns, rowsToPremises: rowsToPremises, applyDiff: applyDiff
   };
 });

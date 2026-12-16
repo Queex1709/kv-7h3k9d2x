@@ -1,0 +1,100 @@
+107-380|Potraviny|Lipova|11
+115-561|Potraviny Merelen|Svobodova|144/4
+115-560|Misa Market|Trojanova|343/16
+004-15786|Traficon Tobacco Retail|Karlovo namesti|
+115-554|90 Banh Potraviny|Zitna|564/14
+004-15781|JP Servis|Vinohradska|395/16
+115-342|MINIMARKET|Varsavska|22
+004-9229|Potraviny|Cermakova|1154/3
+115-291|TRAFIKA PNV Trio s.r.o.|Belehradska|69
+115-546|Moshi food Market|Legerova|1829/46
+115-531|TMarket|Jecna|529/29
+106-269|MOL|Belehradska|3
+107-314|Trafika|Italska|4
+115-59|Potraviny|Stepanska|543/3
+115-220|Potraviny - mini market|Vinohradska|44
+104-150|Tabak|Francouzska|2
+115-247|Potraviny-vecerka|Safarikova|203/13
+115-413|Minimarket|Sokolska|1868/20
+004-8351|Potraviny|Sokolska|29
+115-500|Market|Legerova|76
+104-102|Potraviny|Vinohradska|42
+115-501|Potraviny|Legerova|1810/27
+115-294|MINI MARKET|Jecna|10
+115-472|Potraviny|Gorazdova|22
+115-469|Freshmart|Stepanska|540/7
+004-15096|HDS Relay|Karlovo namesti metro|0
+115-364|Mini Market|Francouzska|22
+115-284|RBDRY s.r.o.|Jaromirova|45
+115-195|Minimarket|Na Bojisti|1948/6
+115-305|Asian foods store|Vinohradska|6/343
+107-387|Muj mini market|Vratislavova|11
+115-253|Super market|Zitna|562/10
+115-348|Link 86|Legerova|802/64
+115-514|Potraviny|Tylovo namesti|699/1
+115-200|Ovoce-Zelenina|Karlovo namesti|16
+115-110|Potraviny|Francouzska|44
+115-304|Mini market Hoang Din|Slezska|5
+004-1617|JP Servis|U Nemocnice|2
+004-15756|HDS Relay|Jugoslavska|16
+107-369|Potraviny|Jaromirova|2
+115-227|Potraviny|Londynska|309/81
+004-7642|Potraviny|Vysehradska|4
+115-204|Vecerka|Korunni|10
+115-490|TH market|Trojicka|387/2
+115-86|Potraviny|Neklanova|20
+107-359|Potraviny|Jaromirova|31
+115-254|Potraviny-MAX BRANDS|Londynska|522/2
+004-9589|Potraviny|Masarykovo nabrezi|2018/10
+115-296|2 MARKET|Belehradska|78
+103-516|Supermarket Linda|Bruselska|12
+115-467|Potraviny|Vinohradska|1596/29
+108-85|Tabak|Na Slupi|5
+004-8819|Potraviny|Slavojova|11
+115-234|Mini market|Budecska|1028/16
+115-259|Manni mini marker|Belehradska|116
+115-50|Potraviny|Francouzska|36
+004-9796|Super Market|Katerinska|1493/15
+004-9564|Potraviny|Koubkova|6
+103-398|Potraviny|Lipova|7
+107-144|Potraviny|Francouzska|10
+004-9198|Fivuza market|Korunni|40
+115-61|Potraviny|Svatoplukova|9
+102-158|Potraviny|Jaromirova|14
+115-282|Potraviny|Vysehradska|20
+102-742|Potraviny|Chodska|1416/10
+004-8237|Potraviny|Spytihnevova|2
+115-191|Mini market|Legerova|1845/30
+106-172|Trafika|Tylovo namesti|4
+115-159|Potraviny|Francouzska|771/23
+004-9269|Mini Market|Sokolska|56
+004-9588|SuperMarket|Naplavni|11
+103-55|Potraviny|Na Slupi|3
+115-226|Potraviny Vaclavska Pas|Karlovo namesti|315
+115-109|Potraviny|Gorazdova|10
+004-13386|HDS Relay|Namesti Miru vestibul|0
+103-370|Potraviny|Belehradska|28
+115-427|Trafika|Sekaninova|64
+115-341|POTRAVINY VINOHRADY|Budecska|978/7
+115-152|Potraviny|Francouzska|26
+108-67|Sunny market|Jecna|2004/8
+115-189|FILI MARKET|Rumunska|700/20
+107-287|MOL|Svatoplukova|1744/8
+107-379|Potraviny|Jaromirova|3
+115-105|Potraviny|Belgicka|33
+004-8937|Potraviny|Americka|5
+115-66|Potraviny|Belehradska|59
+115-68|Potraviny|Belehradska|21
+004-13193|Traficon Tobacco Retail|Francouzska|25
+004-12967|Don Pealo|Italska|69
+004-13048|HDS Relay|Jecna|512
+004-12984|Don Pealo|Jugoslavska|6
+004-13248|Don Pealo|Karlovo namesti|317
+cp957|Ceska posta|Karlovo namesti|10
+MASS507|Don Pealo|Karlovo namesti|10
+posta18|Ceska posta - shop|Moravska|1530/9
+004-2093|GG Tabak|Na Slupi|2103/2c
+004-14091|MobilEko.cz|Rumunska|18
+115-412|Minimarket|Sokolska|1795/46
+004-12962|Don Pealo|vestibul metra Namesti Miru|0
+004-13748|Albert SM|Vinohradska|1200/50

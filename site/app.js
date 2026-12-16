@@ -23,7 +23,7 @@
   var state = {
     posLimit: 300, view: 'events', district: 'all', type: 'all', dist: 'all', cat: 'all', q: '', hot: false, week: false, noOffice: lsGet('radar-office') !== '0',
     data: { premises: [], events: [], closed: [], demo: false }, mode: 'github',
-    statuses: {}, distrib: null, lastSeen: null, evByPrem: {}, banner: ''
+    statuses: {}, distrib: null, shared: null, lastSeen: null, evByPrem: {}, banner: ''
   };
 
   /* ---------- pomocné ---------- */
@@ -96,7 +96,37 @@
   function keyOf(x) { var k = keyCache.get(x); if (k === undefined) { k = D.addrKey(x.street); keyCache.set(x, k); } return k; }
   function hayOf(x) { var h = hayCache.get(x); if (h === undefined) { h = D.norm(x.name + ' ' + x.street + ' ' + x.ico + ' ' + icpOf(x.id)); hayCache.set(x, h); } return h; }
 
+  /* Sdílený seznam od Kláry se páruje podle adresy. V jedné budově bývá desítky firem, proto se za naše místo
+     označí jen prodejní místa na dané adrese (kanceláře a ubytování ne) a při větším počtu jen ta s prodejním oborem. */
+  var sharedSet = new Set();
+  function buildShared() {
+    sharedSet = new Set();
+    if (!state.shared || !state.data) return;
+    var idx = {};
+    function add(x) { D.addrKeys(x.street).forEach(function (k) { (idx[k] = idx[k] || []).push(x); }); }
+    state.data.premises.forEach(add); state.data.events.forEach(add);
+    state.shared.rows.forEach(function (r) {
+      var seen = new Set(), c = [];
+      D.addrKeys(r.s).forEach(function (k) { (idx[k] || []).forEach(function (x) { if (!seen.has(x)) { seen.add(x); c.push(x); } }); });
+      c = c.filter(function (x) { var k = effCat(x); return k !== 'kancelar' && k !== 'ubytovani'; });
+      if (c.length > 4) { var sh = c.filter(function (x) { return SHOPCATS[effCat(x)]; }); if (sh.length) c = sh; }
+      if (c.length > 6) c = [];
+      c.forEach(function (x) { sharedSet.add(x); });
+    });
+    state.shared.matched = sharedSet.size;
+  }
+  function sharedHit(x) { return sharedSet.has(x); }
+  function loadShared() {
+    return fetch('data/distribution.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !j.rows) return;
+      var keys = new Set();
+      j.rows.forEach(function (r) { D.addrKeys(r.s).forEach(function (k) { keys.add(k); }); });
+      state.shared = { keys: keys, rows: j.rows, count: j.rows.length, source: j.source, at: j.at };
+    }).catch(function () { /* bez sdíleného seznamu */ });
+  }
+
   function distribOf(x) {
+    if (sharedHit(x)) return true;
     if (state.distrib) return state.distrib.icos.has(x.ico) || state.distrib.keys.has(keyOf(x));
     return !!x.distrib;
   }
@@ -116,6 +146,7 @@
     });
     state.evByPrem = {};
     data.events.forEach(function (e) { if (e.type !== 'zruseno') state.evByPrem[e.id] = e; });
+    buildShared();
   }
 
   function loadRemote() {
@@ -425,7 +456,7 @@
     if (useCluster) clusterLayer.addLayers(markers); else markers.forEach(function (m) { clusterLayer.addLayer(m); });
     clusterLayer.addTo(map);
     var note = 'Na mapě: ' + fmtNum(pts.length) + ' z ' + fmtNum(list.length) + ' míst' + (pts.length < list.length ? ' (u ostatních se souřadnice teprve doplňují).' : '.');
-    if (!state.distrib && !state.data.demo && !list.some(function (p) { return p.distrib; })) note += ' Seznam distribuce není nahrán, proto jsou všechna místa bez distribuce.';
+    if (!state.distrib && !state.shared && !state.data.demo && !list.some(function (p) { return p.distrib; })) note += ' Seznam distribuce není nahrán, proto jsou všechna místa bez distribuce.';
     $('mapNote').textContent = note;
     var fitKey = [state.district, state.cat, state.dist, state.q, state.type, pts.length].join('|');
     setTimeout(function () {
@@ -454,9 +485,10 @@
     else { txt.textContent = d.generated ? 'Aktualizováno ' + fmtDate(String(d.generated).slice(0, 10)) : 'Data načtena'; }
     tag.className = 'tag' + (d.demo ? ' demo' : '');
     tag.textContent = d.demo ? 'Ukázková data: firmy, IČO a polohy jsou smyšlené' : fmtNum(d.premises.length) + ' POS · ' + fmtNum(d.events.length) + ' událostí';
-    $('foot').textContent = state.distrib
+    var sh = state.shared ? 'Sdílený seznam distribuce: ' + state.shared.source + ' (' + fmtNum(state.shared.count) + ' míst, ' + fmtDate(state.shared.at) + '). ' : '';
+    $('foot').textContent = sh + (state.distrib
       ? 'Seznam distribuce: ' + state.distrib.name + ' (' + fmtNum(state.distrib.count) + ' záznamů, nahráno ' + fmtDate(String(state.distrib.at).slice(0, 10)) + '). Zůstává jen v tomto prohlížeči.'
-      : (d.demo ? 'U ukázkových dat je distribuce vymyšlená.' : 'Seznam distribuce zatím není nahrán (Data a import).');
+      : (d.demo ? 'U ukázkových dat je distribuce vymyšlená.' : (state.shared ? '' : 'Seznam distribuce zatím není nahrán (Data a import).')));
     var b = $('banner');
     if (state.banner) {
       b.hidden = false;
@@ -773,7 +805,7 @@
 
   /* ---------- start ---------- */
   function init() {
-    Promise.all([kvGet('local'), kvGet('statuses'), kvGet('distrib'), kvGet('lastSeen')]).then(function (v) {
+    Promise.all([kvGet('local'), kvGet('statuses'), kvGet('distrib'), kvGet('lastSeen'), loadShared()]).then(function (v) {
       state.statuses = v[1] || {};
       if (v[2]) state.distrib = { icos: new Set(v[2].icos), keys: new Set(v[2].keys), name: v[2].name, at: v[2].at, count: v[2].count };
       state.lastSeen = v[3] || null;
