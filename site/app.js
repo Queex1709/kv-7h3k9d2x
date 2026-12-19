@@ -136,13 +136,53 @@
     el.innerHTML = '<h3>Stav zdrojů dat</h3>' + rows + '<p class="sub" style="margin-top:8px"><b>Poslední běhy</b></p><ul class="runs">' + (runs || '<li>Zatím žádný záznam.</li>') + '</ul>' +
       '<p class="sub">Prázdná nebo neúplná odpověď zdroje se nebere jako zánik provozovny. Zánik se uzná až po opakovaném potvrzení.</p>';
   }
+  /* Sdílený seznam distribuce je na webu jen zašifrovaný (AES-GCM). Heslo se zadá jednou na zařízení,
+     dešifrovaný seznam i heslo zůstávají jen v tomto prohlížeči. */
+  function b64d(t) { var bin = atob(t), a = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; }
+  function normPass(p) { return String(p || '').toLowerCase().replace(/\s+/g, ''); }
+  function decryptShared(enc, pass) {
+    if (!window.crypto || !crypto.subtle) return Promise.reject(new Error('Prohlížeč nepodporuje šifrování (je potřeba https).'));
+    var te = new TextEncoder();
+    return crypto.subtle.importKey('raw', te.encode(normPass(pass)), 'PBKDF2', false, ['deriveKey']).then(function (k) {
+      return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64d(enc.salt), iterations: enc.iter, hash: 'SHA-256' }, k, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    }).then(function (key) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(enc.iv) }, key, b64d(enc.data)); })
+      .then(function (buf) { return JSON.parse(new TextDecoder().decode(buf)); })
+      .catch(function () { throw new Error('Heslo není správné.'); });
+  }
+  function applyShared(j) {
+    var keys = new Set();
+    j.rows.forEach(function (r) { D.addrKeys(r.s).forEach(function (k) { keys.add(k); }); });
+    state.shared = { keys: keys, rows: j.rows, count: j.rows.length, source: j.source, at: j.at };
+    state.sharedLocked = false;
+  }
   function loadShared() {
-    return fetch('data/distribution.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-      if (!j || !j.rows) return;
-      var keys = new Set();
-      j.rows.forEach(function (r) { D.addrKeys(r.s).forEach(function (k) { keys.add(k); }); });
-      state.shared = { keys: keys, rows: j.rows, count: j.rows.length, source: j.source, at: j.at };
+    return kvGet('sharedDist').then(function (local) {
+      return fetch('data/distribution.enc.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (enc) {
+        state.sharedEnc = enc;
+        if (!enc) { if (local) applyShared(local); return; }
+        if (local && local.encId === enc.id) { applyShared(local); return; }
+        return kvGet('sharedPass').then(function (pw) {
+          if (!pw) { if (local) applyShared(local); state.sharedLocked = !local; return; }
+          return decryptShared(enc, pw).then(function (j) { j.encId = enc.id; kvSet('sharedDist', j); applyShared(j); })
+            .catch(function () { if (local) applyShared(local); state.sharedLocked = true; });
+        });
+      });
     }).catch(function () { /* bez sdíleného seznamu */ });
+  }
+  function unlockShared() {
+    var inp = $('sharedPass'), res = $('resShared'), enc = state.sharedEnc;
+    if (!enc) { show(res, 'Sdílený seznam na webu není.', true); return; }
+    show(res, 'Odemykám…');
+    decryptShared(enc, inp.value).then(function (j) {
+      j.encId = enc.id; kvSet('sharedDist', j); kvSet('sharedPass', normPass(inp.value)); applyShared(j); inp.value = '';
+      prepare(); render(); renderShared();
+      show(res, '<b>Odemčeno.</b> Načteno ' + fmtNum(j.rows.length) + ' míst s distribucí.');
+    }).catch(function (e) { show(res, esc(e.message), true); });
+  }
+  function renderShared() {
+    var el = $('sharedBox'); if (!el) return;
+    el.hidden = !state.sharedEnc && !state.shared;
+    $('sharedState').textContent = state.shared ? 'Odemčeno: ' + fmtNum(state.shared.count) + ' míst (' + (state.shared.source || '') + ').' : 'Zamčeno. Zadejte heslo, které máte od správce.';
   }
 
   function distribOf(x) {
@@ -490,7 +530,7 @@
     if (useCluster) clusterLayer.addLayers(markers); else markers.forEach(function (m) { clusterLayer.addLayer(m); });
     clusterLayer.addTo(map);
     var note = 'Na mapě: ' + fmtNum(pts.length) + ' z ' + fmtNum(list.length) + ' míst' + (pts.length < list.length ? ' (u ostatních se souřadnice teprve doplňují).' : '.');
-    if (!state.distrib && !state.shared && !state.data.demo && !list.some(function (p) { return p.distrib; })) note += ' Seznam distribuce není nahrán, proto jsou všechna místa bez distribuce.';
+    if (!state.distrib && !state.shared && !state.sharedLocked && !state.data.demo && !list.some(function (p) { return p.distrib; })) note += ' Seznam distribuce není nahrán, proto jsou všechna místa bez distribuce.';
     $('mapNote').textContent = note;
     var fitKey = [state.district, state.cat, state.dist, state.q, state.type, pts.length].join('|');
     setTimeout(function () {
@@ -524,7 +564,10 @@
       ? 'Seznam distribuce: ' + state.distrib.name + ' (' + fmtNum(state.distrib.count) + ' záznamů, nahráno ' + fmtDate(String(state.distrib.at).slice(0, 10)) + '). Zůstává jen v tomto prohlížeči.'
       : (d.demo ? 'U ukázkových dat je distribuce vymyšlená.' : (state.shared ? '' : 'Seznam distribuce zatím není nahrán (Data a import).')));
     var b = $('banner');
-    if (state.banner) {
+    if (state.sharedLocked && !state.banner) {
+      b.hidden = false;
+      b.innerHTML = '<div class="banner"><span>Seznam míst s naší distribucí je zamčený, proto jsou všechna místa „bez distribuce“. Zadejte heslo.</span><span class="group"><button type="button" class="btn sec" data-act="openDlg">Odemknout</button></span></div>';
+    } else if (state.banner) {
       b.hidden = false;
       b.innerHTML = '<div class="banner"><span>' + esc(state.banner) + '</span><span class="group"><button type="button" class="btn sec" data-act="showNew">Zobrazit</button><button type="button" class="btn sec" data-act="hideBanner">Skrýt</button></span></div>';
     } else { b.hidden = true; b.innerHTML = ''; }
@@ -734,6 +777,7 @@
     else if (act === 'more') state.posLimit += POS_STEP;
     else if (act === 'cycle') cycle(val);
     else if (act === 'hideBanner') state.banner = '';
+    else if (act === 'openDlg') { $('dlg').showModal(); renderShared(); }
     else if (act === 'showNew') { state.banner = ''; state.view = 'events'; state.type = 'all'; }
     else if (act === 'applyPrem') { applyPrem(); return; }
     else if (act === 'cancelPrem') { pending = null; $('resPrem').hidden = true; $('fPrem').value = ''; return; }
@@ -778,7 +822,8 @@
     var c = filtersEl.classList.toggle('collapsed'); $('filtBtn').setAttribute('aria-expanded', c ? 'false' : 'true');
     if (state.view === 'map' && map) setTimeout(function () { map.invalidateSize(); }, 50);
   });
-  $('dataBtn').addEventListener('click', function () { $('dlg').showModal(); });
+  $('dataBtn').addEventListener('click', function () { $('dlg').showModal(); renderShared(); });
+  if ($('sharedUnlock')) $('sharedUnlock').addEventListener('click', unlockShared);
   $('dlgClose').addEventListener('click', function () { $('dlg').close(); });
   $('fPrem').addEventListener('change', onPremFile);
   $('fDist').addEventListener('change', onDistFile);
