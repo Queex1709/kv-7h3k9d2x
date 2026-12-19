@@ -371,7 +371,6 @@ dialog::backdrop{background:rgba(10,12,16,.6);backdrop-filter:blur(2px)}
 }
 
 .aitag{display:inline-block;font-size:9px;font-weight:700;letter-spacing:.04em;padding:1px 5px;border-radius:5px;background:var(--blue-soft);color:var(--blue);vertical-align:middle}
-@media (max-width:700px){#exportNewBtn{display:none}}
 .meta .btn.sec{white-space:nowrap}
 
 .quick{display:flex;gap:8px;flex-wrap:wrap}
@@ -414,3 +413,9 @@ body.v-map .charts,body.v-ai .charts{display:none}
 @media (max-width:700px){.tl{grid-template-columns:1fr}.topc{padding:14px}}
 .top-row{padding-top:20px}
 .topleads{margin-top:16px}.charts .wk{max-height:230px;width:100%}
+@media (max-width:700px){
+  .meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .meta #resultText{flex:1 0 100%}
+  .meta .btn{flex:1 1 0;min-width:0;padding-left:10px;padding-right:10px;font-size:13px;justify-content:center;white-space:nowrap}
+  .charts .wk{max-height:170px}
+}

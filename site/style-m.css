@@ -103,7 +103,6 @@ html.m #posRows .maplink,html.m #evRows .maplink,html.m .kc .maplink{font-size:1
 html.m #posRows .row>div:nth-child(2){display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px}
 html.m .kc .b{font-size:14.5px}
 html.m .kc .irow{margin-bottom:4px}
-html.m #exportNewBtn{display:none}
 html.m .quick{flex-wrap:nowrap;overflow-x:auto;margin:0 -14px;padding:0 14px 2px;scrollbar-width:none}
 html.m .quick::-webkit-scrollbar{display:none}
 html.m #installBtn{display:none}
@@ -115,3 +114,7 @@ html.m .hb{grid-template-columns:104px 1fr 24px}
 html.m .tl{grid-template-columns:repeat(2,1fr)}
 html.m .tl{grid-template-columns:1fr}
 html.m .topc{padding:14px}
+html.m .meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+html.m .meta #resultText{flex:1 0 100%}
+html.m .meta .btn{flex:1 1 0;min-width:0;padding-left:10px;padding-right:10px;font-size:13px;justify-content:center;white-space:nowrap}
+html.m .charts .wk{max-height:170px}
