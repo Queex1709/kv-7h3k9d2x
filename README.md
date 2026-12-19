@@ -129,3 +129,12 @@ V repozitáři: Settings → Secrets and variables → Actions → New repositor
 - Mapové podklady jsou z OpenStreetMap (lehké použití v souladu s jejich pravidly). Pro větší provoz zvolte vlastní poskytovatele dlaždic.
 - Zveřejněná data (`site/data/data.json`) jsou veřejná. Dejte pozor, aby v nich nebyly údaje, které zveřejnit nechcete (např. jména fyzických osob).
 - Knihovny: Leaflet (BSD-2) a SheetJS Community Edition (Apache-2.0), licence jsou ve `site/vendor/`.
+
+## Sdílený seznam distribuce (šifrovaný)
+
+Repozitář i web jsou veřejné, proto je seznam míst s distribucí (od Kláry) na webu **jen zašifrovaný** (`site/data/distribution.enc.json`, AES-256-GCM, klíč z hesla přes PBKDF2). Prostý text se do repa nikdy neukládá (`.gitignore`). Heslo se zadá jednou v aplikaci (Data a import) a dešifruje se v prohlížeči.
+
+Aktualizace seznamu: připravit JSON `{"source":"…","at":"RRRR-MM-DD","rows":[{"s":"Ulice číslo","n":"Název","o":"P1"}]}` mimo repo a spustit
+`DIST_PASS="heslo" node scripts/encrypt-distribution.js soubor.json`, poté commit `distribution.enc.json`.
+
+Pozor: starší verze souboru v historii gitu zůstaly veřejně dostupné. Pokud je obsah pro Vodafone důvěrný, je jediné spolehlivé řešení založit repozitář znovu.
