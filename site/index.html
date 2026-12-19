@@ -9,10 +9,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="vendor/leaflet.css?v=22">
-<link rel="stylesheet" href="vendor/MarkerCluster.css?v=22">
-<link rel="stylesheet" href="style.css?v=22">
-<link rel="stylesheet" href="style-m.css?v=22">
+<link rel="stylesheet" href="vendor/leaflet.css?v=23">
+<link rel="stylesheet" href="vendor/MarkerCluster.css?v=23">
+<link rel="stylesheet" href="style.css?v=23">
+<link rel="stylesheet" href="style-m.css?v=23">
 <script>
 /* motiv se nastaví hned, aby při načtení neblikal */
 (function () {
@@ -249,7 +249,7 @@ if(window.matchMedia('(pointer:coarse)').matches&&S&&S<=820&&L>=860){d.classList
   </section>
 
   <p class="foot" id="foot"></p>
-  <p class="foot" style="margin-top:0">Verze aplikace 22</p>
+  <p class="foot" style="margin-top:0">Verze aplikace 23</p>
 </main>
 
 <dialog id="instDlg" style="max-width:420px;border-radius:16px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:22px">
@@ -265,6 +265,7 @@ if(window.matchMedia('(pointer:coarse)').matches&&S&&S<=820&&L>=860){d.classList
     <button type="button" class="btn sec" id="dlgClose">Zavřít</button>
   </div>
   <div class="dlg-b">
+    <div class="dsec" id="srcStatus"><h3>Stav zdrojů dat</h3><p class="sub">Načítám…</p></div>
     <div class="dsec">
       <h3>1. Seznam míst s naší distribucí</h3>
       <p>Excel nebo CSV se sloupci IČO a/nebo Adresa. Podle něj se obarví body na mapě a označí se, kde distribuci máte. Soubor zůstává jen ve vašem prohlížeči.</p>
@@ -291,11 +292,11 @@ if(window.matchMedia('(pointer:coarse)').matches&&S&&S<=820&&L>=860){d.classList
   </div>
 </dialog>
 
-<script src="vendor/leaflet.js?v=22"></script>
-<script src="vendor/leaflet.markercluster.js?v=22"></script>
-<script src="vendor/xlsx.full.min.js?v=22"></script>
-<script src="diff.js?v=22"></script>
-<script src="app.js?v=22"></script>
-<script src="ai.js?v=22"></script>
+<script src="vendor/leaflet.js?v=23"></script>
+<script src="vendor/leaflet.markercluster.js?v=23"></script>
+<script src="vendor/xlsx.full.min.js?v=23"></script>
+<script src="diff.js?v=23"></script>
+<script src="app.js?v=23"></script>
+<script src="ai.js?v=23"></script>
 </body>
 </html>

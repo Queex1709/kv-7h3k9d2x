@@ -18,6 +18,8 @@ const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const D = require('../site/diff.js');
+const G = require('./guards.js');
+const S = require('./status.js');
 
 const ROOT = path.join(__dirname, '..');
 const FILE = path.join(ROOT, 'site', 'data', 'data.json');
@@ -100,8 +102,14 @@ async function notify(created) {
     }
   }
   if (useAres) {
-    aresInfo = await require('./ares-scan.js').run(prev, today());
+    const t0 = Date.now();
+    try { aresInfo = await require('./ares-scan.js').run(prev, today()); }
+    catch (e) { S.source('ares', false, { note: e.message }); S.run({ ok: false, blocked: false, mode: 'ares', note: 'Sken ARES selhal: ' + e.message + ' Předchozí data zůstala beze změny.' }); throw e; }
     cur = aresInfo.cur;
+    const h = G.scanHealth({ calls: aresInfo.stats.calls, errors: aresInfo.stats.errors, queued: aresInfo.queued, scanned: aresInfo.scanned });
+    S.source('ros', aresInfo.rosRows > 1000000, { rows: aresInfo.rosRows, note: aresInfo.rosRows > 1000000 ? '' : 'Podezřele málo řádků' });
+    S.source('ares', h.ok, { calls: aresInfo.stats.calls, errors: aresInfo.stats.errors, throttled: aresInfo.stats.throttled, scanned: aresInfo.scanned, held: aresInfo.stats.held, minutes: Math.round((Date.now() - t0) / 60000), note: h.problems.join('; ') });
+    if (!h.ok) { S.run({ ok: false, blocked: true, mode: 'ares', note: 'Neúplný sken, data nepřepsána: ' + h.problems.join('; ') }); console.error('Neúplný sken ARES, data se nepřepisují: ' + h.problems.join('; ')); return; }
   }
   const baseline = !Object.keys(prev.premises).length && !useAres;
   const out = D.applyDiff(prev, cur, today());
@@ -112,7 +120,8 @@ async function notify(created) {
       await require('./geo.js').ruian(Object.keys(out.state.premises).map((k) => out.state.premises[k]));
       out.created.forEach((e) => { const p = out.state.premises[e.id]; if (p && typeof p.lat === 'number') { e.lat = p.lat; e.lon = p.lon; } });
       out.state.events.forEach((e) => { if (e.lat === undefined) { const p = out.state.premises[e.id]; if (p && typeof p.lat === 'number') { e.lat = p.lat; e.lon = p.lon; } } });
-    } catch (e) { console.log('RUIAN selhalo: ' + e.message); }
+    S.source('ruian', true, {});
+    } catch (e) { console.log('RUIAN selhalo: ' + e.message); S.source('ruian', false, { note: e.message }); }
     const cache = fs.existsSync(CACHE) ? JSON.parse(fs.readFileSync(CACHE, 'utf8')) : {};
     for (const e of out.created) {
       if (e.type === 'zruseno' || e.lat !== undefined) continue;
@@ -130,6 +139,12 @@ async function notify(created) {
   /* kategorie se přepočítají pravidly z oboru (kanceláře, ubytování…) u všech míst i událostí */
   Object.keys(out.state.premises).forEach((k) => { const p = out.state.premises[k]; p.cat = D.inferCat(p.nace, p.name, p.obor); });
   out.state.events.forEach((e) => { const p = out.state.premises[e.id]; e.cat = p ? p.cat : D.inferCat(e.nace, e.name, e.obor); });
+  const nZ = out.created.filter((e) => e.type === 'zruseno').length, nN = out.created.length - nZ;
+  const mc = G.massChange(Object.keys(prev.premises).length, nZ, out.created.filter((e) => e.type !== 'zruseno').length);
+  if (!baseline && mc.blocked) {
+    const msg = 'Neobvykle velká změna, data nepřepsána a čeká se na kontrolu: ' + mc.reasons.join('; ') + '.';
+    console.error(msg); S.run({ ok: false, blocked: true, mode: useAres ? 'ares' : 'csv', zruseno: nZ, nove: nN, note: msg }); return;
+  }
   const data = {
     demo: false, generated: new Date().toISOString(),
     premises: Object.keys(out.state.premises).sort().map((k) => out.state.premises[k]),
@@ -140,5 +155,6 @@ async function notify(created) {
   const c = { nova: 0, najemce: 0, zruseno: 0 };
   out.created.forEach((e) => { c[e.type]++; });
   console.log(baseline ? 'První běh: uloženo jako výchozí stav, bez událostí.' : 'Nové: ' + c.nova + ', změna nájemce: ' + c.najemce + ', zrušeno: ' + c.zruseno + '.');
+  S.run({ ok: true, blocked: false, mode: useAres ? 'ares' : 'csv', premises: data.premises.length, nove: c.nova, najemce: c.najemce, zruseno: c.zruseno, held: aresInfo ? aresInfo.stats.held : 0 });
   /* oznámení se posílají až po AI třídění (scripts/notify.js), aby neobsahovala kanceláře */
 })().catch((e) => { console.error('CHYBA: ' + e.message); process.exit(1); });

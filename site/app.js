@@ -116,6 +116,26 @@
     state.shared.matched = sharedSet.size;
   }
   function sharedHit(x) { return sharedSet.has(x); }
+  /* stav zdrojů: kdy se který zdroj naposledy povedl a jak dopadly poslední běhy */
+  function ageDays(iso) { return iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 864e5) : null; }
+  function fmtDT(iso) { if (!iso) return 'nikdy'; var d = new Date(iso); return fmtDate(iso.slice(0, 10)) + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function loadStatus() {
+    return fetch('data/status.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { state.status = j; }).catch(function () { state.status = null; });
+  }
+  function renderStatus() {
+    var el = $('srcStatus'); if (!el) return;
+    var st = state.status, names = { ros: 'ČSÚ – registr osob (nové firmy)', ares: 'ARES – provozovny', ruian: 'RÚIAN – souřadnice', ai: 'AI třídění (Gemini)' };
+    if (!st || !st.sources) { el.innerHTML = '<h3>Stav zdrojů dat</h3><p class="sub">Stav se zapíše po první synchronizaci.</p>'; return; }
+    var rows = Object.keys(names).filter(function (k) { return st.sources[k]; }).map(function (k) {
+      var s = st.sources[k], age = ageDays(s.lastOk), bad = !s.ok || age === null || age > 2;
+      return '<div class="srow"><span class="sdot ' + (bad ? 'bad' : 'ok') + '"></span><div><b>' + names[k] + '</b><div class="sub">Naposledy úspěšně: ' + fmtDT(s.lastOk) + (s.note ? ' · ' + esc(s.note) : '') + '</div></div></div>';
+    }).join('');
+    var runs = (st.runs || []).slice(0, 5).map(function (r) {
+      return '<li>' + fmtDT(r.at) + ' · ' + (r.blocked ? '<b>zablokováno</b>' : (r.ok ? 'v pořádku' : '<b>chyba</b>')) + (r.ok && r.nove !== undefined ? ' · nové ' + r.nove + ', změny nájemce ' + (r.najemce || 0) + ', zrušeno ' + (r.zruseno || 0) : '') + (r.note ? ' · ' + esc(r.note) : '') + '</li>';
+    }).join('');
+    el.innerHTML = '<h3>Stav zdrojů dat</h3>' + rows + '<p class="sub" style="margin-top:8px"><b>Poslední běhy</b></p><ul class="runs">' + (runs || '<li>Zatím žádný záznam.</li>') + '</ul>' +
+      '<p class="sub">Prázdná nebo neúplná odpověď zdroje se nebere jako zánik provozovny. Zánik se uzná až po opakovaném potvrzení.</p>';
+  }
   function loadShared() {
     return fetch('data/distribution.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
       if (!j || !j.rows) return;
@@ -820,7 +840,7 @@
 
   /* ---------- start ---------- */
   function init() {
-    Promise.all([kvGet('local'), kvGet('statuses'), kvGet('distrib'), kvGet('lastSeen'), loadShared()]).then(function (v) {
+    Promise.all([kvGet('local'), kvGet('statuses'), kvGet('distrib'), kvGet('lastSeen'), loadShared(), loadStatus()]).then(function (v) {
       state.statuses = v[1] || {};
       if (v[2]) state.distrib = { icos: new Set(v[2].icos), keys: new Set(v[2].keys), name: v[2].name, at: v[2].at, count: v[2].count };
       state.lastSeen = v[3] || null;
@@ -829,6 +849,9 @@
         .catch(function () { state.data = { premises: [], events: [], closed: [], demo: false }; state.mode = 'github'; state.banner = 'Data se nepodařilo načíst. Zkontrolujte připojení nebo nahrajte seznam v části Data a import.'; });
     }).then(function () {
       prepare();
+      renderStatus();
+      var sa = state.status && state.status.sources && state.status.sources.ares;
+      if (sa && (!sa.ok || ageDays(sa.lastOk) > 2)) state.banner = 'Pozor: zdroj ARES se naposledy úspěšně aktualizoval ' + fmtDT(sa.lastOk) + '. Data nemusí být aktuální.';
       if (state.lastSeen) {
         var n = state.data.events.filter(function (e) { return e.type !== 'zruseno' && e.d > state.lastSeen; }).length;
         if (n > 0 && !state.data.demo) state.banner = 'Od poslední návštěvy (' + fmtDate(state.lastSeen) + ') přibylo ' + n + ' nových nálezů.';
