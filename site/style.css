@@ -397,3 +397,20 @@ body.v-map .charts,body.v-ai .charts{display:none}
 .hb b{text-align:right}
 @media (max-width:900px){.charts{grid-template-columns:1fr}}
 @media (max-width:700px){.charts{margin-top:10px;gap:10px}.card.chart{padding:14px}.hb{grid-template-columns:104px 1fr 24px}}
+
+/* nejlepší příležitosti */
+.topleads{margin:0 0 16px}
+.topc{padding:18px 20px}
+.topc .h{font-weight:700;margin-bottom:12px}
+.tl{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.tli{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1px solid var(--line,#e5e7eb);border-radius:12px;text-decoration:none;color:inherit;background:var(--card,#fff);transition:transform .12s,box-shadow .12s}
+.tli:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.tli .rk{flex:none;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px}
+.tli .tb{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.tli .tb b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tli .tb span{font-size:12.5px;color:var(--muted,#6b7280)}
+.tli .tb .tm{font-size:12px}
+@media (max-width:1000px){.tl{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:700px){.tl{grid-template-columns:1fr}.topc{padding:14px}}
+.top-row{padding-top:20px}
+.topleads{margin-top:16px}.charts .wk{max-height:230px;width:100%}

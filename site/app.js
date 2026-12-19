@@ -206,7 +206,7 @@
     }).join('');
   }
   function typeBadge(e, sm) { var t = TYPE[e.type]; return '<span class="badge' + (sm ? ' sm' : '') + ' t-' + e.type + '">' + t.label + '</span>'; }
-  function distBadge(x, sm) { var y = distribOf(x); return '<span class="badge' + (sm ? ' sm' : '') + ' ' + (y ? 'd-yes' : 'd-no') + '">' + (y ? 'Máme distribuci' : 'Bez distribuce') + '</span>'; }
+  function distBadge(x, sm) { if (x.type === 'zruseno') return '<span class="sub">—</span>'; var y = distribOf(x); return '<span class="badge' + (sm ? ' sm' : '') + ' ' + (y ? 'd-yes' : 'd-no') + '">' + (y ? 'Máme distribuci' : 'Bez distribuce') + '</span>'; }
   function aiBadge(e) {
     var a = state.aiv && state.aiv[e.id]; if (!a || !a.g) return '';
     var cls = a.v === 'ano' ? 't-nova' : (a.v === 'ne' ? 'd-no' : 'd-yes');
@@ -249,6 +249,18 @@
   }
 
   /* grafy: týdenní přibývání provozoven a obory za 30 dní (SVG bez knihoven) */
+  function renderTop() {
+    var el = $('topleads'); if (!el) return;
+    var list = inDistrict(state.data.events).map(function (e) { return [e, leadScore(e)]; }).filter(function (x) { return x[1] > 0; })
+      .sort(function (a, b) { return b[1] - a[1] || (a[0].d < b[0].d ? 1 : -1); }).slice(0, 6);
+    if (!list.length) { el.innerHTML = ''; return; }
+    el.innerHTML = '<div class="card topc"><div class="h"><div>Nejlepší příležitosti teď <span class="sub" style="font-weight:500">· čerstvé a v oboru, který se hodí pro SIM karty</span></div></div><div class="tl">' +
+      list.map(function (x, i) {
+        var e = x[0], age = Math.max(0, D.daysBetween(e.d, todayIso()));
+        return '<a class="tli" href="' + mapUrl(e) + '" target="_blank" rel="noopener"><span class="rk">' + (i + 1) + '</span><span class="tb"><b>' + esc(e.name) + '</b><span>' + esc(e.street) + ' · ' + esc(distName(e.dist)) + '</span>' +
+          '<span class="tm">' + esc(catName(e)) + ' · ' + (e.type === 'najemce' ? 'změna nájemce' : 'nová provozovna') + ' · ' + (age === 0 ? 'dnes' : 'před ' + age + ' dny') + '</span></span>' + (isHot(e) ? '<span class="hottag">HORKÝ</span>' : '') + '</a>';
+      }).join('') + '</div></div>';
+  }
   function renderCharts() {
     var el = $('charts'); if (!el) return;
     var evs = inDistrict(state.data.events).filter(function (e) { return e.type !== 'zruseno'; });
@@ -259,6 +271,8 @@
       var c = evs.filter(function (e) { return e.d >= from && e.d <= to && e.type === 'najemce'; }).length;
       weeks.push({ from: from, to: to, n: n, c: c }); if (n + c > max) max = n + c;
     }
+    while (weeks.length > 4 && !(weeks[0].n + weeks[0].c)) weeks.shift();
+    W = weeks.length;
     function sd(d) { return parseInt(d.slice(8), 10) + '.' + parseInt(d.slice(5, 7), 10) + '.'; }
     var bw = 38, gap = 22, h = 105, pad = 24, svgW = W * (bw + gap) + gap, bars = '';
     weeks.forEach(function (w, k) {
@@ -279,7 +293,7 @@
     el.innerHTML =
       '<div class="card chart"><div class="h"><div>Přibývání provozoven po týdnech <span class="sub" style="font-weight:500">· <span style="color:var(--accent)">■</span> nové <span style="color:#F0A63C">■</span> změna nájemce</span></div></div>' +
       '<svg class="wk" viewBox="0 0 ' + svgW + ' ' + (pad + h + 30) + '" role="img" aria-label="Počet nových provozoven a změn nájemců za posledních ' + W + ' týdnů">' + bars + '</svg>' +
-      '<div class="sub">Za ' + W + ' týdnů celkem ' + total + '. Historie se plní od spuštění sledování.</div></div>' +
+      '<div class="sub">Za ' + W + ' týdnů celkem ' + total + '. Sledování běží od ' + fmtDate(weeks[0].from) + '.</div></div>' +
       '<div class="card chart"><div class="h"><div>Nové leady bez distribuce podle oboru <span class="sub" style="font-weight:500">· 30 dní</span></div></div><div class="hbars">' + cat + '</div></div>';
   }
   function renderCards() {
@@ -501,6 +515,7 @@
     renderChrome();
     renderFilters();
     renderCards();
+    renderTop();
     renderCharts();
     var v = state.view, count = 0, total = 0, text = '';
     ['events', 'board', 'map', 'pos', 'ai'].forEach(function (k) { $('view-' + k).hidden = k !== v; });

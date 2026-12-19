@@ -112,3 +112,6 @@ html.m .charts{grid-template-columns:1fr}
 html.m .charts{margin-top:10px;gap:10px}
 html.m .card.chart{padding:14px}
 html.m .hb{grid-template-columns:104px 1fr 24px}
+html.m .tl{grid-template-columns:repeat(2,1fr)}
+html.m .tl{grid-template-columns:1fr}
+html.m .topc{padding:14px}
