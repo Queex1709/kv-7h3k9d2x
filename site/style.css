@@ -419,3 +419,8 @@ body.v-map .charts,body.v-ai .charts{display:none}
   .meta .btn{flex:1 1 0;min-width:0;padding-left:10px;padding-right:10px;font-size:13px;justify-content:center;white-space:nowrap}
   .charts .wk{max-height:170px}
 }
+
+.srow{display:flex;gap:10px;align-items:flex-start;padding:6px 0}
+.sdot{flex:none;width:10px;height:10px;border-radius:50%;margin-top:6px;background:#9ca3af}
+.sdot.ok{background:#22a35a}.sdot.bad{background:#e0301e}
+.runs{margin:4px 0 0;padding-left:18px;font-size:12.5px;color:var(--muted,#6b7280)}

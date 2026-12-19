@@ -29,7 +29,7 @@ jobs:
           node-version: 20
 
       - name: Testy porovnání
-        run: node tests/diff.test.js
+        run: node tests/diff.test.js && node tests/guards.test.js
 
       # Při push (změna kódu) se jen nasadí web, dlouhá synchronizace běží denně a ručně.
       # Synchronizace: výchozí je automat přes ARES (scripts/ares-scan.js).

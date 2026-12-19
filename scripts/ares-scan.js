@@ -20,6 +20,7 @@ const path = require('path');
 const readline = require('readline');
 const { spawn } = require('child_process');
 const D = require('../site/diff.js');
+const G = require('./guards.js');
 
 const ROOT = path.join(__dirname, '..');
 const STATE_FILE = path.join(ROOT, 'state', 'ares.json');
@@ -98,7 +99,7 @@ function rowsToPrem(rows) {
 }
 
 /* ---------- klient ARES ---------- */
-const stats = { calls: 0, notFound: 0, errors: 0, empty: 0, throttled: 0, codes: {} };
+const stats = { calls: 0, notFound: 0, errors: 0, empty: 0, throttled: 0, held: 0, codes: {} };
 /* společný omezovač rychlosti: ARES občas odpoví 403 při příliš rychlém sledu dotazů, proto se při 403 zpomalí a chvíli počká */
 const BASE_GAP = 1000 / num(process.env.ARES_RPS, 6);
 const rate = { gap: BASE_GAP, slot: 0, pausedUntil: 0, ok: 0, sample: '' };
@@ -228,21 +229,22 @@ async function readRos(today) {
   seatHi.sort(); seatLo.sort();
   console.log('ROS: ' + n + ' řádků, nové firmy (od ' + watchFrom + '): ' + fresh.length + ', sídlo P1/P2: ' + (seatHi.length + seatLo.length) + ' (z toho obchod, stravování a služby ' + seatHi.length + ').');
   if (!idx.seat.length) console.log('Upozornění: v ROS jsem nenašel sloupce se sídlem, průchod podle sídla se přeskočí.');
-  return { fresh: fresh, seatHi: seatHi, seatLo: seatLo };
+  return { fresh: fresh, seatHi: seatHi, seatLo: seatLo, rows: n };
 }
 
 /* ---------- hlavní běh ---------- */
 /* prev = { premises: {id: premise} }; vrací { cur: [premise], silent: počet tiše přidaných, stats } */
 async function run(prev, today) {
   const st = fs.existsSync(STATE_FILE) ? JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')) : { fresh: {}, known: {}, cursor: '' };
+  st.miss = st.miss || {};
   const maxCalls = num(process.env.MAX_CALLS, 60000);
   const deadline = Date.now() + num(process.env.MAX_MINUTES, 280) * 60000;
   const conc = num(process.env.CONCURRENCY, 4);
 
   /* fronta */
-  let fresh = [], seatHi = [], seatLo = [];
+  let fresh = [], seatHi = [], seatLo = [], rosRows = 0;
   if (process.env.SCAN_ICO) fresh = process.env.SCAN_ICO.split(',').map((i) => ({ ico: pad8(i), born: today }));
-  else { const r = await readRos(today); fresh = r.fresh; seatHi = r.seatHi; seatLo = r.seatLo; }
+  else { const r = await readRos(today); fresh = r.fresh; seatHi = r.seatHi; seatLo = r.seatLo; rosRows = r.rows; }
   const queue = []; const queued = {};
   const add = (ico, kind) => { if (!queued[ico]) { queued[ico] = kind; queue.push({ ico: ico, kind: kind }); } };
   /* nové firmy: čím mladší, tím častěji (do 14 dní každé 2 dny, do 45 dní každých 5 dní, pak po 10 dnech) */
@@ -276,10 +278,13 @@ async function run(prev, today) {
       if (job.kind === 'crawlHi' && job.ico > maxHi) maxHi = job.ico;
       if (job.kind === 'crawlLo' && job.ico > maxLo) maxLo = job.ico;
       if (job.kind === 'fresh') st.fresh[job.ico] = today;
-      if (r.missing) { result[job.ico] = []; origin[job.ico] = job.kind; continue; }
-      const ex = extractRows(r.json, job.ico, today);
-      if (!ex.found) stats.empty++;
-      const prems = rowsToPrem(ex.rows).filter((p) => wantDist.indexOf(p.dist) !== -1);
+      let ex = { found: 0, rows: [] };
+      if (!r.missing) { ex = extractRows(r.json, job.ico, today); if (!ex.found) stats.empty++; }
+      const prems = r.missing ? [] : rowsToPrem(ex.rows).filter((p) => wantDist.indexOf(p.dist) !== -1);
+      /* prázdná odpověď nebo 404 u IČO, které provozovny mělo, nestačí k zániku: zrušení až po opakovaném prázdném výsledku */
+      const dec = G.decideIco({ known: !!prevBy[job.ico], missing: !!r.missing, found: ex.found, rows: prems.length, streak: st.miss[job.ico] || 0 });
+      if (dec.streak) st.miss[job.ico] = dec.streak; else delete st.miss[job.ico];
+      if (dec.action === 'keep') { stats.held++; continue; }
       result[job.ico] = prems; origin[job.ico] = job.kind;
       if (prems.length) st.known[job.ico] = today; else if (st.known[job.ico]) st.known[job.ico] = today;
     }
@@ -311,12 +316,14 @@ async function run(prev, today) {
   });
   Object.keys(prev.premises).forEach((id) => { const p = prev.premises[id]; delete p.since; });
 
+  Object.keys(st.miss).forEach((i) => { if (!prevBy[i]) delete st.miss[i]; });
   fs.mkdirSync(path.dirname(STATE_FILE), { recursive: true });
   fs.writeFileSync(STATE_FILE, JSON.stringify(st));
   console.log('ARES: dotazů ' + stats.calls + ', bez záznamu ' + stats.notFound + ', chyb ' + stats.errors + ', odpovědí bez provozoven ' + stats.empty +
     ', zpomaleno kvůli odmítnutí ' + stats.throttled + 'x, kódy ' + JSON.stringify(stats.codes) + ', konečná rychlost ' + (1000 / rate.gap).toFixed(1) + '/s, prohledáno ' + Object.keys(result).length + ' IČO, tiše přidáno ' + silent + '.');
   if (stats.calls > 50 && stats.errors > stats.calls * 0.5) throw new Error('ARES odpovídá chybami u většiny dotazů, zkontrolujte ARES_BASE a dostupnost.');
-  return { cur: cur, silent: silent, stats: stats };
+  console.log('Pojistka: ' + stats.held + ' IČO s prázdnou odpovědí ponecháno beze změny (zánik až po ' + G.EMPTY_STREAK + ' opakováních).');
+  return { cur: cur, silent: silent, stats: stats, queued: queue.length, scanned: Object.keys(result).length, rosRows: rosRows };
 }
 
 module.exports = { splitLine, run, extractRows, rowsToPrem, addressText, readRos };

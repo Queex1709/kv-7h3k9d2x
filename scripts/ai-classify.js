@@ -110,4 +110,5 @@ async function ask(batch) {
   fs.writeFileSync(OUT, JSON.stringify(out));
   const cnt = {}; Object.values(out).forEach((o) => { if (o.j !== 'n') cnt[o.k] = (cnt[o.k] || 0) + 1; });
   console.log('Hotovo: ' + done + ' nově určeno, celkem ' + Object.keys(out).length + '. Jisté/střední: ' + JSON.stringify(cnt));
-})().catch((e) => console.log('AI třídění selhalo: ' + e.message));
+  try { require('./status.js').source('ai', done > 0 || todo.length === 0, { classified: Object.keys(out).length, pending: Math.max(0, todo.length - done), batch: done, note: done > 0 || todo.length === 0 ? '' : 'AI nedostupná nebo vyčerpaný limit, systém běží s pravidly z oboru' }); } catch (e) { /* stav není kritický */ }
+})().catch((e) => { console.log('AI třídění selhalo: ' + e.message); try { require('./status.js').source('ai', false, { note: 'AI selhala: ' + e.message + '. Systém běží s pravidly z oboru.' }); } catch (x) { /* nic */ } });
